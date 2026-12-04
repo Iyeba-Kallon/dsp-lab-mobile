@@ -1,20 +1,23 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Colors from '@/constants/Colors';
 
 export default function TabLayout() {
+  const { bottom } = useSafeAreaInsets();
+
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: Colors.neon.cyan,
-        tabBarInactiveTintColor: '#64748b',
+        tabBarInactiveTintColor: '#94a3b8',
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: '#020617',
+          backgroundColor: Colors.background,
           borderTopColor: 'rgba(255,255,255,0.05)',
           paddingTop: 8,
-          height: 88,
+          height: 64 + bottom,
         },
         tabBarLabelStyle: {
           fontSize: 9,
@@ -49,7 +52,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'slider.horizontal.3', android: 'tune', web: 'tune' }} tintColor={color} size={24} />,
         }}
       />
-      < Tabs.Screen
+      <Tabs.Screen
         name="aliasing"
         options={{
           title: 'Aliasing',
