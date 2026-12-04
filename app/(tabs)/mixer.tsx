@@ -3,7 +3,7 @@ import { View, Text, ScrollView, Pressable, Switch, StatusBar } from 'react-nati
 import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, withSequence } from 'react-native-reanimated';
 import { SignalType } from '@/utils/dsp';
 import { useMixer, SlotConfig } from '@/hooks/useMixer';
-import GlowSignalPlot from '@/components/charts/GlowSignalPlot';
+import SignalPlot from '@/components/charts/SignalPlot';
 import NeonSlider from '@/components/inputs/NeonSlider';
 import GlassCard from '@/components/ui/GlassCard';
 import Colors from '@/constants/Colors';
@@ -59,13 +59,14 @@ export default function MixerScreen() {
     const meta = signalMetadata[slot.type];
     
     return (
-      <GlassCard key={index} className={`mb-6 ${!slot.enabled ? 'opacity-50' : ''}`}>
+      <GlassCard key={index} role="group" aria-label={`Signal slot ${index + 1}`} className={`mb-6 ${!slot.enabled ? 'opacity-50' : ''}`}>
         <View className="flex-row justify-between items-center mb-6">
           <View>
             <Text className="text-white font-bold tracking-tight">Signal Slot {index + 1}</Text>
             <Text className="text-slate-500 text-[10px] font-mono uppercase tracking-widest mt-1">Oscillator Channel</Text>
           </View>
-          <Switch 
+          <Switch
+            accessibilityLabel={`Enable signal slot ${index + 1}`}
             value={slot.enabled} 
             onValueChange={(val) => updateSlot(index, { enabled: val })}
             trackColor={{ false: '#1e293b', true: meta.color }}
@@ -77,6 +78,9 @@ export default function MixerScreen() {
           {Object.entries(signalMetadata).map(([type, data]) => (
             <Pressable
               key={type}
+              role="button"
+              aria-pressed={slot.type === type}
+              accessibilityState={{ selected: slot.type === type }}
               onPress={() => updateSlot(index, { type: type as SignalType })}
               className={`flex-1 py-3 rounded-xl border items-center ${slot.type === type ? 'border-white/10 bg-white/5' : 'border-transparent bg-black/20'}`}
             >
@@ -133,10 +137,12 @@ export default function MixerScreen() {
         <View className="mt-4 mb-8">
           <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-4 ml-2">Composite Output</Text>
           
-          <GlowSignalPlot 
+          <SignalPlot
+            xStep={1000 / sampleRate}
+            xMax={20}
             data={mixedSignal} 
             color={clipping ? Colors.neon.magenta : Colors.neon.cyan} 
-            label="Mixed Resultant Waveform"
+            label="Mixed waveform (first 20 ms)"
             height={220}
           />
 
