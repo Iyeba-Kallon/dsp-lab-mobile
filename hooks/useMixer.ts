@@ -14,9 +14,6 @@ interface UseMixerProps {
   numSamples: number;
 }
 
-/**
- * Hook to manage multi-signal mixing state and clipping analysis.
- */
 export function useMixer({ slots, sampleRate, numSamples }: UseMixerProps) {
   return useMemo(() => {
     const signals = slots.map(slot => generateSignal(slot.type, slot.frequency, 1.0, sampleRate, numSamples));

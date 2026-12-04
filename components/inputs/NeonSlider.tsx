@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef } from 'react';
 import { View, Text, GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 import Colors from '@/constants/Colors';
 
@@ -26,11 +26,8 @@ export default function NeonSlider({
   const [width, setWidth] = useState(0);
   const trackLeft = useRef(0);
 
-  // Percentage for the track
-  const percentage = useMemo(() => {
-    if (max <= min) return 0;
-    return Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
-  }, [value, min, max]);
+  const percentage = max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
+  const displayValue = value.toFixed(step < 1 ? 2 : 0);
 
   const setValue = (rawValue: number) => {
     const steppedValue = Math.round(rawValue / step) * step;
@@ -75,15 +72,15 @@ export default function NeonSlider({
   return (
     <View className="mb-6">
       <View className="flex-row justify-between mb-3 items-end">
-        <Text className="text-slate-500 text-[10px] font-mono uppercase tracking-widest">{label}</Text>
+        <Text className="text-slate-400 text-[10px] font-mono uppercase tracking-widest">{label}</Text>
         <View className="flex-row items-baseline">
             <Text 
                 style={{ color }} 
                 className="text-xl font-bold font-mono"
             >
-                {value.toFixed(step < 1 ? 2 : 0)}
+                {displayValue}
             </Text>
-            <Text className="text-slate-600 text-[10px] ml-1 font-mono">{suffix}</Text>
+            <Text className="text-slate-400 text-[10px] ml-1 font-mono">{suffix}</Text>
         </View>
       </View>
 
@@ -95,6 +92,7 @@ export default function NeonSlider({
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
+        aria-valuetext={`${displayValue} ${suffix}`.trim()}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(event) => setValue(event.nativeEvent.actionName === 'increment' ? value + step : value - step)}
         {...keyboardProps}
@@ -104,12 +102,10 @@ export default function NeonSlider({
         onResponderTerminationRequest={() => false}
         onResponderGrant={handleGrant}
         onResponderMove={(event) => moveTo(event.nativeEvent.pageX)}
-        className="h-6 justify-center"
+        className="h-11 -my-2.5 justify-center"
       >
-        {/* Track Background */}
         <View className="h-[2px] w-full bg-slate-800 rounded-full" />
         
-        {/* Active Track with Glow */}
         <View 
           style={{ 
             width: `${percentage}%`, 
@@ -123,7 +119,6 @@ export default function NeonSlider({
           className="h-[2px] absolute left-0" 
         />
 
-        {/* Knob */}
         <View 
            style={{ 
              pointerEvents: 'none',

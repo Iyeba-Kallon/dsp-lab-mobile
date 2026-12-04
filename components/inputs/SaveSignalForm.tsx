@@ -21,16 +21,16 @@ export default function SaveSignalForm({ config }: { config: SignalConfig }) {
 
   return (
     <View className="mt-8">
-      <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-4">Save to Library</Text>
+      <Text className="text-slate-400 text-[10px] uppercase font-mono tracking-widest mb-4">Save to Library</Text>
       <View className="flex-row gap-2">
         <TextInput
           aria-label="Signal name"
           value={name}
           onChangeText={setName}
           placeholder="Name this signal"
-          placeholderTextColor="#64748b"
+          placeholderTextColor="#94a3b8"
           maxLength={40}
-          className="flex-1 min-w-0 px-4 py-3 rounded-xl border border-white/10 bg-black/20 text-white text-xs font-mono"
+          className="flex-1 min-w-0 min-h-[44px] px-4 rounded-xl border border-white/10 bg-black/20 text-white text-xs font-mono"
         />
         <Pressable
           role="button"

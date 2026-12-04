@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { generateSignal, SignalType } from '../utils/dsp';
+import { generateSignal, SignalType } from '@/utils/dsp';
 
 export interface SignalConfig {
   type: SignalType;
@@ -12,7 +12,6 @@ export interface SignalConfig {
 export function useSignal(initialConfig: SignalConfig) {
   const [config, setConfig] = useState<SignalConfig>(initialConfig);
 
-  // Memoize the signal generation to avoid heavy computation on every render
   const signal = useMemo(() => {
     return generateSignal(
       config.type,

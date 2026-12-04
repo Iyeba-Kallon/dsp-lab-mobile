@@ -1,7 +1,5 @@
 import { useMemo } from 'react';
-import { applyFIRFilter } from '@/utils/dsp';
-
-export type FilterType = 'lowpass' | 'highpass' | 'bandpass';
+import { applyFIRFilter, FilterType } from '@/utils/dsp';
 
 interface UseFilterProps {
   signal: Float32Array;
@@ -12,9 +10,6 @@ interface UseFilterProps {
   cutoffHigh?: number;
 }
 
-/**
- * Hook to apply an FIR filter to a signal and manage its state.
- */
 export function useFilter({
   signal,
   filterType,

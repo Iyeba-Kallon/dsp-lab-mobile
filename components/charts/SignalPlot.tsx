@@ -53,13 +53,17 @@ export default function SignalPlot({
     ? points.map(({ x, y }) => `M${x},${area.height}V${y}`).join('')
     : points.map(({ x, y }, i) => `${i === 0 ? 'M' : 'L'}${x},${y}`).join('');
 
+  const shown = Array.from(data).slice(0, points.length);
+  const peak = computePeak(shown);
+  const peakPosition = shown.findIndex((value) => Math.abs(value) === peak) * xStep;
+
   return (
     <View className="my-4">
-      <Text className="text-slate-500 text-[11px] font-mono mb-2 pl-4">{label}</Text>
+      <Text className="text-slate-400 text-[11px] font-mono mb-2 pl-4">{label}</Text>
 
       <View
         role="img"
-        aria-label={label}
+        aria-label={`${label}. Peak ${formatTick(peak)} at ${formatTick(peakPosition)} ${xUnit}.`}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         style={{ height }}
         className="bg-slate-950 rounded-2xl overflow-hidden border border-slate-800/50"
@@ -71,13 +75,13 @@ export default function SignalPlot({
                 <G key={tick}>
                   <Line x1={0} x2={area.width} y1={tick * area.height} y2={tick * area.height} stroke="#1e293b" />
                   <Line x1={tick * area.width} x2={tick * area.width} y1={0} y2={area.height} stroke="#1e293b" />
-                  <SvgText x={-6} y={tick * area.height + 3} fill="#64748b" fontSize={10} textAnchor="end">
+                  <SvgText x={-6} y={tick * area.height + 3} fill="#94a3b8" fontSize={10} textAnchor="end">
                     {formatTick(top - tick * (top - area.yMin))}
                   </SvgText>
                   <SvgText
                     x={tick * area.width}
                     y={area.height + 16}
-                    fill="#64748b"
+                    fill="#94a3b8"
                     fontSize={10}
                     textAnchor={tick === 1 ? 'end' : 'middle'}
                   >

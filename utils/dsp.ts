@@ -12,6 +12,8 @@ export const SignalType = {
 } as const;
 export type SignalType = (typeof SignalType)[keyof typeof SignalType];
 
+export type FilterType = 'lowpass' | 'highpass' | 'bandpass';
+
 function assertValid(condition: boolean, message: string) {
   if (!condition) throw new RangeError(message);
 }
@@ -151,6 +153,7 @@ export function computeMean(signal: Float32Array): number {
   }
   return sum / signal.length;
 }
+
 /**
  * Combines multiple signals with independent gain controls.
  * The sum is not clamped, so clipping can be measured from it.
@@ -186,13 +189,13 @@ export function clampSignal(signal: Float32Array): Float32Array {
 }
 
 /**
- * Returns the ratio of samples beyond ±1 (0.0 - 1.0).
+ * Returns the ratio of samples outside [-1, 1], counting NaN as outside.
  */
 export function detectClipRatio(signal: Float32Array): number {
   if (signal.length === 0) return 0;
   let clipCount = 0;
   for (let i = 0; i < signal.length; i++) {
-    if (Math.abs(signal[i]) > 1) clipCount++;
+    if (!(Math.abs(signal[i]) <= 1)) clipCount++;
   }
   return clipCount / signal.length;
 }
@@ -245,7 +248,7 @@ export function applyFIRFilter(
   signal: Float32Array,
   cutoff: number,
   order: number,
-  type: 'lowpass' | 'highpass' | 'bandpass',
+  type: FilterType,
   sampleRate: number,
   cutoffHigh = 0
 ): Float32Array {
@@ -263,7 +266,6 @@ export function applyFIRFilter(
   const fc = cutoff / sampleRate;
   const fc2 = cutoffHigh / sampleRate;
 
-  // 1. Design the kernel
   for (let n = 0; n <= M; n++) {
     if (n === M / 2) {
       if (type === 'lowpass') kernel[n] = 2 * fc;
@@ -282,15 +284,14 @@ export function applyFIRFilter(
         kernel[n] = sinc2 - sinc1;
       }
     }
-    // Apply Hamming window
+    // Hamming window
     kernel[n] *= (0.54 - 0.46 * Math.cos((2 * Math.PI * n) / M));
   }
 
-  // 2. Normalize to unit gain at DC, Nyquist or the centre of the band
+  // Normalize to unit gain at DC, Nyquist or the centre of the band
   const reference = { lowpass: 0, highpass: 0.5, bandpass: (fc + fc2) / 2 }[type];
   const gain = kernel.reduce((sum, h, n) => sum + h * Math.cos(2 * Math.PI * reference * (n - M / 2)), 0);
   for (let i = 0; i < kernel.length; i++) kernel[i] /= gain;
 
-  // 3. Apply the filter (Time-domain convolution)
   return applyFIR(signal, kernel);
 }
