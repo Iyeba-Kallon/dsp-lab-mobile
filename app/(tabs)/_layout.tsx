@@ -1,12 +1,9 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
   return (
     <Tabs
       screenOptions={{
@@ -29,49 +26,49 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Generate',
-          tabBarIcon: ({ color }) => <SymbolView name="waveform.path" tintColor={color} size={24} />,
+          tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'waveform.path', android: 'graphic_eq', web: 'graphic_eq' }} tintColor={color} size={24} />,
         }}
       />
       <Tabs.Screen
         name="filter"
         options={{
           title: 'Filter',
-          tabBarIcon: ({ color }) => <SymbolView name="f.cursive" tintColor={color} size={24} />,
+          tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'f.cursive', android: 'filter_alt', web: 'filter_alt' }} tintColor={color} size={24} />,
         }}
       />
       <Tabs.Screen
         name="analyze"
         options={{
           title: 'Analyze',
-          tabBarIcon: ({ color }) => <SymbolView name="chart.bar.xaxis" tintColor={color} size={24} />,
+          tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'chart.bar.xaxis', android: 'bar_chart', web: 'bar_chart' }} tintColor={color} size={24} />,
         }}
       />
       <Tabs.Screen
         name="mixer"
         options={{
           title: 'Mixer',
-          tabBarIcon: ({ color }) => <SymbolView name="slider.horizontal.3" tintColor={color} size={24} />,
+          tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'slider.horizontal.3', android: 'tune', web: 'tune' }} tintColor={color} size={24} />,
         }}
       />
       < Tabs.Screen
         name="aliasing"
         options={{
           title: 'Aliasing',
-          tabBarIcon: ({ color }) => <SymbolView name="waveform.path.badge.minus" tintColor={color} size={24} />,
+          tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'waveform.path.badge.minus', android: 'ssid_chart', web: 'ssid_chart' }} tintColor={color} size={24} />,
         }}
       />
       <Tabs.Screen
         name="convolution"
         options={{
-          title: 'Convolution',
-          tabBarIcon: ({ color }) => <SymbolView name="asterisk.circle" tintColor={color} size={24} />,
+          title: 'Convolve',
+          tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'asterisk.circle', android: 'join_inner', web: 'join_inner' }} tintColor={color} size={24} />,
         }}
       />
       <Tabs.Screen
         name="library"
         options={{
           title: 'Library',
-          tabBarIcon: ({ color }) => <SymbolView name="folder" tintColor={color} size={24} />,
+          tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'folder', android: 'folder', web: 'folder' }} tintColor={color} size={24} />,
         }}
       />
     </Tabs>

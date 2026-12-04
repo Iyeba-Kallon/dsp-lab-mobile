@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, Pressable, StatusBar } from 'react-native';
 import { generateSignal, SignalType } from '@/utils/dsp';
 import { useFilter, FilterType } from '@/hooks/useFilter';
-import GlowSignalPlot from '@/components/charts/GlowSignalPlot';
+import SignalPlot from '@/components/charts/SignalPlot';
 import NeonSlider from '@/components/inputs/NeonSlider';
 import GlassCard from '@/components/ui/GlassCard';
 import Colors from '@/constants/Colors';
@@ -67,20 +67,24 @@ export default function FilterScreen() {
 
         {/* Input Signal View */}
         <View className="mb-8">
-            <GlowSignalPlot 
+            <SignalPlot
+                xStep={1000 / sampleRate}
+                xMax={20}
                 data={inputSignal} 
                 color={Colors.neon.cyan} 
-                label="Raw Input (Signal + Noise)" 
+                label="Input: 440 Hz + noise (first 20 ms)" 
                 height={160}
             />
         </View>
 
         {/* Filtered Output View */}
         <View className="mb-8">
-            <GlowSignalPlot 
+            <SignalPlot
+                xStep={1000 / sampleRate}
+                xMax={20}
                 data={filteredSignal} 
                 color={currentColor} 
-                label={`Filtered Output (${filterType.toUpperCase()})`} 
+                label={`Filtered output: ${filterType} (first 20 ms)`} 
                 height={200}
             />
         </View>
@@ -93,6 +97,9 @@ export default function FilterScreen() {
                {filterTypes.map((type) => (
                  <Pressable
                    key={type.id}
+                   role="button"
+                   aria-pressed={filterType === type.id}
+                   accessibilityState={{ selected: filterType === type.id }}
                    onPress={() => setFilterType(type.id)}
                    className={`flex-1 py-3 items-center rounded-xl border ${filterType === type.id ? 'bg-white/5 border-white/20' : 'border-transparent bg-black/20'}`}
                  >
@@ -139,14 +146,10 @@ export default function FilterScreen() {
             color={currentColor}
           />
 
-          {/* Performance Badge */}
           <View className="mt-4 pt-4 border-t border-white/5 flex-row justify-between items-center">
              <View>
                 <Text className="text-slate-500 text-[10px] font-mono uppercase tracking-tight">Window Function</Text>
                 <Text className="text-white text-xs font-bold font-mono">Hamming Window</Text>
-             </View>
-             <View className="bg-green-500/10 px-3 py-1 rounded-full border border-green-500/20">
-                <Text className="text-green-500 text-[10px] font-bold font-mono uppercase">Optimized</Text>
              </View>
           </View>
         </GlassCard>

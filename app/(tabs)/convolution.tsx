@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, StatusBar } from 'react-native';
 import { convolve } from '@/utils/dsp';
-import GlowSignalPlot from '@/components/charts/GlowSignalPlot';
+import SignalPlot from '@/components/charts/SignalPlot';
 import NeonSlider from '@/components/inputs/NeonSlider';
 import GlassCard from '@/components/ui/GlassCard';
 import Colors from '@/constants/Colors';
@@ -10,6 +10,7 @@ export default function ConvolutionScreen() {
   const [pulseWidth, setPulseWidth] = useState(20);
   const [kernelSize, setKernelSize] = useState(15);
   const totalSamples = 120;
+  const sampleAxis = { xStep: 1, xMax: 160, xUnit: 'n', bars: true };
 
   // Dynamic input: Pulse with adjustable width
   const input = useMemo(() => {
@@ -47,25 +48,29 @@ export default function ConvolutionScreen() {
 
         {/* Plots Section */}
         <View className="mb-8">
-            <GlowSignalPlot 
+            <SignalPlot
+                {...sampleAxis}
                 data={input} 
                 color={Colors.neon.cyan} 
-                label="Input Signal x(n)" 
-                height={140}
+                label={`Input x[n] (${input.length} samples)`}
+                height={150}
             />
             <View className="h-4" />
-            <GlowSignalPlot 
+            <SignalPlot
+                {...sampleAxis}
                 data={kernel} 
                 color={Colors.neon.yellow} 
-                label="Impulse Response h(n)" 
-                height={100}
+                label={`Kernel h[n] (${kernel.length} samples, enlarged scale)`}
+                yMax={1 / kernelSize}
+                height={130}
             />
             <View className="h-4" />
-            <GlowSignalPlot 
+            <SignalPlot
+                {...sampleAxis}
                 data={output} 
                 color="#ffffff" 
-                label="System Output y(n) = x(n) * h(n)" 
-                height={160}
+                label={`Output y[n] = x[n] * h[n] (${output.length} samples)`}
+                height={150}
             />
         </View>
 

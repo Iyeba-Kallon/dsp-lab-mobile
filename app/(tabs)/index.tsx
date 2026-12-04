@@ -1,11 +1,15 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, ScrollView, Pressable, StatusBar } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSignal } from '@/hooks/useSignal';
 import { SignalType } from '@/utils/dsp';
-import GlowSignalPlot from '@/components/charts/GlowSignalPlot';
+import SignalPlot from '@/components/charts/SignalPlot';
 import NeonSlider from '@/components/inputs/NeonSlider';
+import SaveSignalForm from '@/components/inputs/SaveSignalForm';
 import GlassCard from '@/components/ui/GlassCard';
 import Colors from '@/constants/Colors';
+import { MAX_FREQUENCY, MIN_FREQUENCY, SAMPLE_RATES } from '@/utils/savedSignals';
+import { loadSignals } from '@/utils/storage';
 
 export default function GenerateScreen() {
   const { signal, config, updateConfig } = useSignal({
@@ -16,6 +20,21 @@ export default function GenerateScreen() {
     numSamples: 1024,
   });
 
+  const { saved } = useLocalSearchParams<{ saved?: string }>();
+
+  useEffect(() => {
+    if (!saved) return;
+    const recall = async () => {
+      const signal = (await loadSignals()).find(({ id }) => id === saved);
+      if (signal) {
+        const { type, frequency, amplitude, sampleRate } = signal;
+        updateConfig({ type, frequency, amplitude, sampleRate });
+      }
+      router.setParams({ saved: undefined });
+    };
+    recall().catch(console.error);
+  }, [saved, updateConfig]);
+
   const signalTypes = [
     { id: SignalType.SINE, label: 'Sine', color: Colors.neon.cyan },
     { id: SignalType.SQUARE, label: 'Square', color: Colors.neon.violet },
@@ -25,7 +44,7 @@ export default function GenerateScreen() {
   return (
     <View className="flex-1 bg-slate-950">
       <StatusBar barStyle="light-content" />
-      <ScrollView className="flex-1" contentContainerStyle={{ padding: 20, paddingBottom: 100 }}>
+      <ScrollView className="flex-1" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 20, paddingBottom: 100 }}>
         
         {/* Header Section */}
         <View className="mb-8 pt-6">
@@ -35,10 +54,12 @@ export default function GenerateScreen() {
 
         {/* Visualizer Section */}
         <View className="mb-8">
-           <GlowSignalPlot 
-             data={signal} 
+           <SignalPlot
+             data={signal}
+             xStep={1000 / config.sampleRate}
+             xMax={20}
              color={signalTypes.find(t => t.id === config.type)?.color || Colors.neon.cyan}
-             label="Real-time Oscilloscope"
+             label="Waveform (first 20 ms)"
              height={240}
            />
         </View>
@@ -51,6 +72,9 @@ export default function GenerateScreen() {
                {signalTypes.map((type) => (
                  <Pressable
                    key={type.id}
+                   role="button"
+                   aria-pressed={config.type === type.id}
+                   accessibilityState={{ selected: config.type === type.id }}
                    onPress={() => updateConfig({ type: type.id })}
                    className={`flex-1 py-3 items-center rounded-xl border ${config.type === type.id ? 'border-white/20' : 'border-transparent'}`}
                    style={{ 
@@ -77,8 +101,8 @@ export default function GenerateScreen() {
           <NeonSlider
             label="Frequency"
             value={config.frequency}
-            min={20}
-            max={2000}
+            min={MIN_FREQUENCY}
+            max={MAX_FREQUENCY}
             step={1}
             suffix="Hz"
             onValueChange={(val) => updateConfig({ frequency: val })}
@@ -98,11 +122,14 @@ export default function GenerateScreen() {
 
           {/* Sample Rate Selector */}
           <View>
-            <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-4">Sampling Precision</Text>
+            <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-4">Sample Rate</Text>
             <View className="flex-row gap-2">
-              {[8000, 16000, 44100].map(sr => (
+              {SAMPLE_RATES.map(sr => (
                 <Pressable 
                   key={sr}
+                  role="button"
+                  aria-pressed={config.sampleRate === sr}
+                  accessibilityState={{ selected: config.sampleRate === sr }}
                   onPress={() => updateConfig({ sampleRate: sr })}
                   className={`flex-1 items-center py-2 rounded-lg border ${config.sampleRate === sr ? 'bg-white/5 border-white/10' : 'border-transparent bg-black/20'}`}
                 >
@@ -113,6 +140,8 @@ export default function GenerateScreen() {
               ))}
             </View>
           </View>
+
+          <SaveSignalForm config={config} />
         </GlassCard>
       </ScrollView>
     </View>

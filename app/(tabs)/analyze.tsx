@@ -1,14 +1,10 @@
 import React, { useMemo } from 'react';
-import { View, Text, ScrollView, StatusBar, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StatusBar } from 'react-native';
 import { generateSignal, SignalType } from '@/utils/dsp';
 import { useFFT } from '@/hooks/useFFT';
-import GlowSignalPlot from '@/components/charts/GlowSignalPlot';
-import SpectrumPlot from '@/components/charts/SpectrumPlot';
-import WaterfallSpectrogram from '@/components/charts/WaterfallSpectrogram';
+import SignalPlot from '@/components/charts/SignalPlot';
 import GlassCard from '@/components/ui/GlassCard';
 import Colors from '@/constants/Colors';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function AnalyzeScreen() {
   const sampleRate = 8000;
@@ -47,37 +43,33 @@ export default function AnalyzeScreen() {
 
         {/* Time Domain Section */}
         <View className="mb-8">
-            <GlowSignalPlot 
+            <SignalPlot
                 data={signal} 
                 color={Colors.neon.cyan} 
-                label="Raw Waveform (Time Domain)" 
+                label="Waveform (first 20 ms)"
+                xStep={1000 / sampleRate}
+                xMax={20}
                 height={200}
             />
         </View>
 
         {/* Frequency Domain Section */}
         <View className="mb-8">
-            <SpectrumPlot 
-                magnitudes={magnitudes} 
-                frequencies={frequencies} 
+            <SignalPlot
+                data={magnitudes}
+                xStep={frequencies[1]}
+                xMax={sampleRate / 2}
+                xUnit="Hz"
+                bars
                 color={Colors.neon.yellow}
-                label="Frequency Distribution (FFT)"
+                label="Amplitude Spectrum (FFT)"
                 height={220}
-            />
-        </View>
-
-        {/* Waterfall Section */}
-        <View className="mb-8">
-            <WaterfallSpectrogram 
-                magnitudes={magnitudes}
-                label="Waterfall Spectrogram (History)"
-                height={240}
             />
         </View>
 
         {/* Signal Stats Section */}
         <View className="mb-8">
-          <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-4 ml-2">Real-time Metrics</Text>
+          <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-4 ml-2">Signal Metrics</Text>
           <View className="flex-row -mx-1">
             <StatCard label="RMS" value={rms} color={Colors.neon.green} />
             <StatCard label="Peak" value={peak} color={Colors.neon.violet} />
@@ -87,7 +79,8 @@ export default function AnalyzeScreen() {
 
         <GlassCard className="mt-4">
              <Text className="text-slate-400 text-xs font-mono leading-relaxed">
-                Analysis performed at <Text className="text-white">{sampleRate} Hz</Text> using a <Text className="text-white">{numSamples}</Text> point FFT window. Peaks indicate dominant harmonic frequencies.
+                Two tones, <Text className="text-white">440 Hz</Text> at 0.6 and <Text className="text-white">880 Hz</Text> at 0.3, sampled at {sampleRate} Hz.
+                FFT bins are {frequencies[1].toFixed(1)} Hz apart. A tone between two bins spreads across them, so its peak reads lower than its true amplitude.
              </Text>
         </GlassCard>
 
