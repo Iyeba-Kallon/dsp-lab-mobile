@@ -1,38 +1,37 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, ScrollView, Pressable, StatusBar } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import GlassCard from '@/components/ui/GlassCard';
 import Colors from '@/constants/Colors';
-
-interface SavedSignal {
-  id: string;
-  name: string;
-  type: string;
-  frequency: number;
-  timestamp: number;
-}
+import { SavedSignal } from '@/utils/savedSignals';
+import { deleteSignal, loadSignals } from '@/utils/storage';
 
 export default function LibraryScreen() {
   const [signals, setSignals] = useState<SavedSignal[]>([]);
 
-  useEffect(() => {
-    loadLibrary();
+  const [storageFailed, setStorageFailed] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      setSignals(await loadSignals());
+      setStorageFailed(false);
+    } catch {
+      setStorageFailed(true);
+    }
   }, []);
 
-  const loadLibrary = async () => {
-    try {
-      const data = await AsyncStorage.getItem('dsp_library');
-      if (data) setSignals(JSON.parse(data));
-    } catch (e) {
-      console.error(e);
-    }
-  };
+  useFocusEffect(useCallback(() => {
+    refresh();
+  }, [refresh]));
 
-  const deleteSignal = async (id: string) => {
-    const updated = signals.filter(s => s.id !== id);
-    setSignals(updated);
-    await AsyncStorage.setItem('dsp_library', JSON.stringify(updated));
+  const remove = async (id: string) => {
+    try {
+      await deleteSignal(id);
+      await refresh();
+    } catch {
+      setStorageFailed(true);
+    }
   };
 
   return (
@@ -46,11 +45,15 @@ export default function LibraryScreen() {
           <Text className="text-slate-500 text-xs font-mono mt-1 tracking-widest uppercase">Vault of Waveforms</Text>
         </View>
 
+        {storageFailed && (
+          <Text aria-live="polite" className="text-rose-400 text-xs font-mono mb-6">Device storage is unavailable. Your saved signals could not be updated.</Text>
+        )}
+
         {signals.length === 0 ? (
-          <View className="items-center justify-center py-24 px-8 opacity-40">
-            <SymbolView name="folder.badge.questionmark" tintColor="#64748b" size={48} />
+          <View className="items-center justify-center py-24 px-8 opacity-70">
+            <SymbolView name={{ ios: 'folder.badge.questionmark', android: 'folder_off', web: 'folder_off' }} tintColor="#64748b" size={48} />
             <Text className="text-slate-500 mt-6 text-center font-mono text-xs uppercase tracking-widest leading-loose">
-              Archive records are currently empty. Save oscillators from simulation.
+              No saved signals yet. Save one from the Generate tab.
             </Text>
           </View>
         ) : (
@@ -58,45 +61,39 @@ export default function LibraryScreen() {
             <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-4 ml-2">Stored Signals</Text>
             {signals.map(signal => (
               <GlassCard key={signal.id} className="mb-4">
-                <View className="flex-row justify-between items-center">
-                  <View>
+                <View className="flex-row items-center gap-3">
+                  <View className="flex-1 min-w-0">
                     <Text className="text-white font-bold text-base tracking-tight">{signal.name}</Text>
-                    <View className="flex-row items-center mt-1">
+                    <View className="flex-row flex-wrap items-center mt-1">
                       <View className="bg-teal-500/10 px-2 py-0.5 rounded border border-teal-500/20 mr-2">
                         <Text className="text-teal-400 text-[8px] font-mono uppercase font-bold">{signal.type}</Text>
                       </View>
-                      <Text className="text-slate-500 text-[10px] font-mono">{signal.frequency}Hz</Text>
+                      <Text className="text-slate-500 text-[10px] font-mono">{signal.frequency} Hz · {signal.amplitude.toFixed(2)} V · {signal.sampleRate} Hz rate</Text>
                     </View>
                   </View>
                   
-                  <Pressable 
-                    onPress={() => deleteSignal(signal.id)}
+                  <Pressable
+                    role="button"
+                    aria-label={`Load ${signal.name}`}
+                    onPress={() => router.navigate({ pathname: '/', params: { saved: signal.id } })}
+                    className="px-4 py-3 rounded-full border border-white/20 bg-white/5"
+                  >
+                    <Text className="text-white text-xs font-mono font-bold">Load</Text>
+                  </Pressable>
+
+                  <Pressable
+                    role="button"
+                    aria-label={`Delete ${signal.name}`}
+                    onPress={() => remove(signal.id)}
                     className="p-3 bg-rose-500/5 rounded-full border border-rose-500/10"
                   >
-                    <SymbolView name="trash" tintColor={Colors.neon.magenta} size={18} />
+                    <SymbolView name={{ ios: 'trash', android: 'delete', web: 'delete' }} tintColor={Colors.neon.magenta} size={18} />
                   </Pressable>
                 </View>
               </GlassCard>
             ))}
           </View>
         )}
-
-        {/* Futures Section */}
-        <View className="mt-12">
-            <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-6 ml-2">Protocol Roadmap</Text>
-            <GlassCard className="bg-indigo-500/5">
-                <View className="flex-row gap-4">
-                    <SymbolView name="sparkles" tintColor={Colors.neon.blue} size={22} />
-                    <View className="flex-1">
-                        <Text className="text-white font-bold text-sm mb-1">Coming Soon: Export Engine</Text>
-                        <Text className="text-slate-400 text-[11px] leading-relaxed">
-                            Integration with high-fidelity WAV export and Cloud backend synchronization protocols. 
-                            Stay tuned for the next DSP release.
-                        </Text>
-                    </View>
-                </View>
-            </GlassCard>
-        </View>
 
       </ScrollView>
     </View>

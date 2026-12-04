@@ -1,29 +1,33 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { View, Text, ScrollView, StatusBar } from 'react-native';
-import { aliasFrequency, generateSignal, SignalType } from '@/utils/dsp';
-import GlowSignalPlot from '@/components/charts/GlowSignalPlot';
+import { aliasFrequency, aliasPhase, computePeak, generateSignal, SignalType } from '@/utils/dsp';
+import SignalPlot from '@/components/charts/SignalPlot';
 import NeonSlider from '@/components/inputs/NeonSlider';
 import GlassCard from '@/components/ui/GlassCard';
 import Colors from '@/constants/Colors';
 
+const AMPLITUDE = 0.8;
+const DURATION_MS = 5;
+const CURVE_RATE = 128000; // dense enough to draw a smooth curve
+
 export default function AliasingScreen() {
   const [freq, setFreq] = useState(1000);
-  const sampleRate = 4000; // Demostration sample rate
+  const [phaseDegrees, setPhaseDegrees] = useState(0);
+  const phase = phaseDegrees / 360;
+  const sampleRate = 4000;
   const nyquist = sampleRate / 2;
-
-  // Reference "analog" signal (high sample rate)
-  const trueSignal = useMemo(() => {
-    return generateSignal(SignalType.SINE, freq, 0.8, 44100, 1024);
-  }, [freq]);
-
-  // Sampled "digital" signal (low sample rate)
-  const sampledSignal = useMemo(() => {
-    return generateSignal(SignalType.SINE, freq, 0.8, sampleRate, 128);
-  }, [freq]);
 
   const aliasedFreq = aliasFrequency(freq, sampleRate);
   const isSafe = freq < nyquist;
   const isAliased = freq > nyquist;
+
+  const tone = (frequency: number, rate: number, startPhase: number) =>
+    generateSignal(SignalType.SINE, frequency, AMPLITUDE, rate, (rate * DURATION_MS) / 1000 + 1, startPhase);
+
+  const samples = tone(freq, sampleRate, phase);
+  const original = tone(freq, CURVE_RATE, phase);
+  const lowestMatch = tone(aliasedFreq, CURVE_RATE, aliasPhase(freq, sampleRate, phase));
+  const timeAxis = { xStep: 1000 / CURVE_RATE, xMax: DURATION_MS, markers: { data: samples, xStep: 1000 / sampleRate } };
 
   return (
     <View className="flex-1 bg-slate-950">
@@ -38,18 +42,19 @@ export default function AliasingScreen() {
 
         {/* Visualizer Section */}
         <View className="mb-8">
-            <GlowSignalPlot 
-                data={trueSignal} 
-                color={Colors.neon.cyan} 
-                label="Ideal Waveform (Pre-Sampling)" 
-                height={160}
+            <SignalPlot
+                {...timeAxis}
+                data={original}
+                color={Colors.neon.cyan}
+                label={`Original ${freq} Hz tone, dots = samples`}
+                height={180}
             />
-            <View className="h-6" />
-            <GlowSignalPlot 
-                data={sampledSignal} 
-                color={isSafe ? Colors.neon.green : Colors.neon.magenta} 
-                label={`Samples @ ${sampleRate}Hz ${isSafe ? '(SAFE)' : isAliased ? '(ALIASED)' : '(AT NYQUIST)'}`} 
-                height={200}
+            <SignalPlot
+                {...timeAxis}
+                data={lowestMatch}
+                color={isSafe ? Colors.neon.green : Colors.neon.magenta}
+                label={`Same samples, lowest matching tone: ${aliasedFreq} Hz ${isSafe ? '(SAFE)' : isAliased ? '(ALIASED)' : '(AT NYQUIST)'}`}
+                height={180}
             />
         </View>
 
@@ -63,7 +68,7 @@ export default function AliasingScreen() {
                </Text>
              </View>
              <View className="items-end">
-               <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-1">Nyquist Zone</Text>
+               <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-1">Nyquist Limit</Text>
                <Text className="text-white text-xs font-mono">{nyquist} Hz</Text>
              </View>
           </View>
@@ -78,6 +83,17 @@ export default function AliasingScreen() {
             onValueChange={setFreq}
             color={isSafe ? Colors.neon.cyan : Colors.neon.magenta}
           />
+
+          <NeonSlider
+            label="Start Phase"
+            value={phaseDegrees}
+            min={0}
+            max={90}
+            step={15}
+            suffix="°"
+            onValueChange={setPhaseDegrees}
+            color={isSafe ? Colors.neon.cyan : Colors.neon.magenta}
+          />
         </GlassCard>
 
         {/* Diagnostic Box */}
@@ -90,12 +106,14 @@ export default function AliasingScreen() {
              <Text className="text-rose-200/80 text-xs font-mono leading-relaxed">
                {isAliased ? (
                  <>
-                   The frequency exceeds the Nyquist limit. The sampler cannot distinguish cycles, causing 
-                   the energy to fold back to <Text className="text-white font-bold">{aliasedFreq.toFixed(0)} Hz</Text>. 
-                   This is a permanent loss of information.
+                   The frequency exceeds the Nyquist limit. Its samples are identical to those of
+                   a <Text className="text-white font-bold">{aliasedFreq} Hz</Text> tone, so the original frequency cannot be recovered.
                  </>
                ) : (
-                 'At exactly the Nyquist limit the samples depend on phase. This sine is sampled only at its zero crossings, so it reads as silence.'
+                 <>
+                   At exactly the Nyquist limit the samples depend on phase. This tone has an amplitude of {AMPLITUDE.toFixed(2)}, but
+                   at {phaseDegrees}° its samples peak at <Text className="text-white font-bold">{computePeak(samples).toFixed(2)}</Text>.
+                 </>
                )}
              </Text>
           </GlassCard>
@@ -106,8 +124,8 @@ export default function AliasingScreen() {
                 <Text className="text-emerald-400 font-bold uppercase text-[10px] tracking-widest">Sampling Valid</Text>
              </View>
              <Text className="text-emerald-200/80 text-xs font-mono leading-relaxed">
-               The current frequency is within the safe zone (&lt; Nyquist). The Whittaker–Shannon 
-               interpolation formula can perfectly reconstruct this signal from its discrete samples.
+               The frequency is below the Nyquist limit, so no lower tone shares these samples. In theory, the
+               Whittaker–Shannon interpolation formula can recover the original signal exactly.
              </Text>
           </GlassCard>
         )}
