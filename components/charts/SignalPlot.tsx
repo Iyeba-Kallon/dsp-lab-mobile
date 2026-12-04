@@ -1,88 +1,101 @@
-import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Dimensions } from 'react-native';
-import { LineChart } from 'react-native-gifted-charts';
+import React, { useState } from 'react';
+import { View, Text } from 'react-native';
+import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
+import Colors from '@/constants/Colors';
+import { computePeak } from '@/utils/dsp';
+import { plotPoints } from '@/utils/chart';
 
 interface SignalPlotProps {
-  data: Float32Array | number[];
+  data: ArrayLike<number>;
+  label: string;
+  xStep: number;
+  xMax: number;
+  xUnit?: string;
+  yMax?: number;
+  height?: number;
   color?: string;
-  label?: string;
+  /** Draws a bar per value from zero, for non-negative data. */
+  bars?: boolean;
+  /** Draws a dot per value on top of the line. */
+  markers?: { data: ArrayLike<number>; xStep: number };
 }
 
-const screenWidth = Dimensions.get('window').width;
+const MARGIN = { top: 12, right: 14, bottom: 24, left: 44 };
+const TICKS = [0, 0.25, 0.5, 0.75, 1];
+
+const formatTick = (value: number) => String(Number(value.toPrecision(3)));
 
 export default function SignalPlot({
   data,
-  color = '#14b8a6',
-  label = 'Signal',
+  label,
+  xStep,
+  xMax,
+  xUnit = 'ms',
+  yMax = 1,
+  height = 200,
+  color = Colors.neon.cyan,
+  bars = false,
+  markers,
 }: SignalPlotProps) {
-  // Downsample to 80 points max for performance
-  const chartData = useMemo(() => {
-    const maxPoints = 80;
-    const step = Math.max(1, Math.floor(data.length / maxPoints));
-    const rawData = Array.from(data);
-    return rawData
-      .filter((_, i) => i % step === 0)
-      .slice(0, maxPoints)
-      .map((value) => ({ value }));
-  }, [data]);
+  const [width, setWidth] = useState(0);
 
-  if (!chartData.length) {
-    return (
-      <View style={styles.empty}>
-        <Text style={styles.emptyText}>No signal yet</Text>
-      </View>
-    );
-  }
+  const top = Math.max(yMax, computePeak(data));
+  const area = {
+    width: Math.max(0, width - MARGIN.left - MARGIN.right),
+    height: height - MARGIN.top - MARGIN.bottom,
+    xMax,
+    yMin: bars ? 0 : -top,
+    yMax: top,
+  };
+
+  const points = plotPoints(data, xStep, area).map(({ x, y }) => ({ x: x.toFixed(2), y: y.toFixed(2) }));
+  const path = bars
+    ? points.map(({ x, y }) => `M${x},${area.height}V${y}`).join('')
+    : points.map(({ x, y }, i) => `${i === 0 ? 'M' : 'L'}${x},${y}`).join('');
 
   return (
-    <View style={styles.container}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
-      <LineChart
-        data={chartData}
-        width={screenWidth - 48}
-        height={180}
-        color={color}
-        thickness={2}
-        hideDataPoints
-        curved
-        noOfSections={4}
-        yAxisColor="#1e293b"
-        xAxisColor="#1e293b"
-        rulesColor="#1e293b"
-        yAxisTextStyle={styles.axisText}
-        backgroundColor="#0f172a"
-        initialSpacing={0}
-        endSpacing={0}
-      />
+    <View className="my-4">
+      <Text className="text-slate-500 text-[10px] font-mono mb-2 uppercase tracking-widest pl-4">{label}</Text>
+
+      <View
+        role="img"
+        aria-label={label}
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        style={{ height }}
+        className="bg-slate-950 rounded-2xl overflow-hidden border border-slate-800/50"
+      >
+        {width > 0 && (
+          <Svg width="100%" height="100%">
+            <G x={MARGIN.left} y={MARGIN.top}>
+              {TICKS.map((tick) => (
+                <G key={tick}>
+                  <Line x1={0} x2={area.width} y1={tick * area.height} y2={tick * area.height} stroke="#1e293b" />
+                  <Line x1={tick * area.width} x2={tick * area.width} y1={0} y2={area.height} stroke="#1e293b" />
+                  <SvgText x={-6} y={tick * area.height + 3} fill="#64748b" fontSize={10} textAnchor="end">
+                    {formatTick(top - tick * (top - area.yMin))}
+                  </SvgText>
+                  <SvgText
+                    x={tick * area.width}
+                    y={area.height + 16}
+                    fill="#64748b"
+                    fontSize={10}
+                    textAnchor={tick === 1 ? 'end' : 'middle'}
+                  >
+                    {formatTick(tick * xMax) + (tick === 1 ? ` ${xUnit}` : '')}
+                  </SvgText>
+                </G>
+              ))}
+
+              {!bars && <Path d={path} stroke={color} strokeWidth={6} strokeOpacity={0.15} fill="none" />}
+              <Path d={path} stroke={color} strokeWidth={2} fill="none" />
+
+              {markers && plotPoints(markers.data, markers.xStep, area).map(({ x, y }, i) => (
+                <Circle key={i} cx={x} cy={y} r={3.5} fill="#ffffff" />
+              ))}
+            </G>
+          </Svg>
+        )}
+      </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    marginVertical: 8,
-    paddingHorizontal: 16,
-  },
-  label: {
-    fontSize: 12,
-    color: '#64748b',
-    marginBottom: 6,
-    fontFamily: 'monospace',
-  },
-  axisText: {
-    color: '#64748b',
-    fontSize: 10,
-  },
-  empty: {
-    height: 180,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0f172a',
-    borderRadius: 12,
-    marginVertical: 8,
-  },
-  emptyText: {
-    color: '#334155',
-    fontSize: 13,
-  },
-});

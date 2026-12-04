@@ -32,19 +32,40 @@ export default function NeonSlider({
     return Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
   }, [value, min, max]);
 
-  const updateValue = (pageX: number) => {
-    if (width <= 0) return;
-    const rawValue = min + ((pageX - trackLeft.current) / width) * (max - min);
+  const setValue = (rawValue: number) => {
     const steppedValue = Math.round(rawValue / step) * step;
     const newValue = Math.max(min, Math.min(max, steppedValue));
     if (newValue !== value) onValueChange(newValue);
   };
 
+  const moveTo = (pageX: number) => {
+    if (width > 0) setValue(min + ((pageX - trackLeft.current) / width) * (max - min));
+  };
+
   const handleGrant = (event: GestureResponderEvent) => {
     const { pageX, locationX } = event.nativeEvent;
     trackLeft.current = pageX - locationX;
-    updateValue(pageX);
+    moveTo(pageX);
     return true; // keeps the parent ScrollView from scrolling during a drag
+  };
+
+  // React Native's types have no onKeyDown, but react-native-web supports it.
+  const keyboardProps = {
+    onKeyDown: (event: { key: string; preventDefault: () => void }) => {
+      const target = {
+        ArrowRight: value + step,
+        ArrowUp: value + step,
+        ArrowLeft: value - step,
+        ArrowDown: value - step,
+        PageUp: value + 10 * step,
+        PageDown: value - 10 * step,
+        Home: min,
+        End: max,
+      }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      setValue(target);
+    },
   };
 
   const onLayout = (event: LayoutChangeEvent) => {
@@ -67,12 +88,22 @@ export default function NeonSlider({
       </View>
 
       <View 
+        accessible
+        role="slider"
+        tabIndex={0}
+        aria-label={label}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(event) => setValue(event.nativeEvent.actionName === 'increment' ? value + step : value - step)}
+        {...keyboardProps}
         onLayout={onLayout}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
         onResponderTerminationRequest={() => false}
         onResponderGrant={handleGrant}
-        onResponderMove={(event) => updateValue(event.nativeEvent.pageX)}
+        onResponderMove={(event) => moveTo(event.nativeEvent.pageX)}
         className="h-6 justify-center"
       >
         {/* Track Background */}
