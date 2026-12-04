@@ -239,6 +239,10 @@ describe('mixing and clipping', () => {
     assert.equal(dsp.detectClipRatio(new Float32Array(0)), 0);
   });
 
+  test('NaN samples are not reported as within range', () => {
+    assert.equal(dsp.detectClipRatio(new Float32Array([NaN, 0.5])), 0.5);
+  });
+
   test('gains that add up to 1 do not clip', () => {
     for (let a = 0; a <= 100; a++) {
       for (let b = 0; a + b <= 100; b++) {
