@@ -63,6 +63,10 @@ describe('generateSignal', () => {
     assert.deepEqual([...dsp.generateSignal(SQUARE, 3000, 1, FS, 8)], [1, 1, -1, 1, -1, -1, 1, -1]);
   });
 
+  test('a quarter-cycle start phase gives a cosine', () => {
+    assertAllClose(dsp.generateSignal(SINE, 2000, 1, FS, 4, 0.25), [1, 0, -1, 0]);
+  });
+
   test('returns the requested number of samples', () => {
     assert.equal(sine(440, 1, 0).length, 0);
     assert.equal(sine(440, 1, 7).length, 7);
@@ -268,6 +272,23 @@ describe('aliasFrequency', () => {
       const alias = dsp.generateSignal(SINE, dsp.aliasFrequency(frequency, 4000), 1, 4000, 80);
       const sign = Math.sign(original[1] * alias[1]) || 1;
       assertAllClose(original, alias.map(value => sign * value));
+    }
+  });
+
+  test('aliasPhase makes the alias match the samples exactly', () => {
+    for (const phase of [0, 0.1, 0.25]) {
+      for (let frequency = 100; frequency <= 8000; frequency += 50) {
+        const original = dsp.generateSignal(SINE, frequency, 1, 4000, 40, phase);
+        const aliased = dsp.aliasFrequency(frequency, 4000);
+        assertAllClose(dsp.generateSignal(SINE, aliased, 1, 4000, 40, dsp.aliasPhase(frequency, 4000, phase)), original);
+      }
+    }
+  });
+
+  test('samples taken at exactly Nyquist depend on phase', () => {
+    for (const phase of [0, 0.125, 0.25]) {
+      const samples = dsp.generateSignal(SINE, 2000, 1, 4000, 128, phase);
+      assertClose(dsp.computePeak(samples), Math.sin(2 * Math.PI * phase));
     }
   });
 

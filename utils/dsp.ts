@@ -26,23 +26,26 @@ function assertFrequency(frequency: number) {
 
 /**
  * Generates a signal based on frequency, amplitude, and sample rate.
+ * startPhase is in cycles, so 0.25 turns a sine into a cosine.
  */
 export function generateSignal(
   type: SignalType,
   frequency: number,
   amplitude: number,
   sampleRate: number,
-  numSamples: number
+  numSamples: number,
+  startPhase = 0
 ): Float32Array {
   assertSampleRate(sampleRate);
   assertFrequency(frequency);
   assertValid(Number.isFinite(amplitude), 'amplitude must be a finite number');
+  assertValid(Number.isFinite(startPhase), 'startPhase must be a finite number');
   assertValid(Number.isInteger(numSamples) && numSamples >= 0, 'numSamples must be a whole number');
 
   const signal = new Float32Array(numSamples);
 
   for (let i = 0; i < numSamples; i++) {
-    const cycles = (frequency * i) / sampleRate;
+    const cycles = (frequency * i) / sampleRate + startPhase;
     const phase = cycles - Math.floor(cycles);
 
     switch (type) {
@@ -129,7 +132,7 @@ export function computeRMS(signal: Float32Array): number {
 /**
  * Computes the peak absolute value.
  */
-export function computePeak(signal: Float32Array): number {
+export function computePeak(signal: ArrayLike<number>): number {
   let peak = 0;
   for (let i = 0; i < signal.length; i++) {
     peak = Math.max(peak, Math.abs(signal[i]));
@@ -201,6 +204,14 @@ export function aliasFrequency(frequency: number, sampleRate: number): number {
   assertSampleRate(sampleRate);
   assertFrequency(frequency);
   return Math.abs(frequency - Math.round(frequency / sampleRate) * sampleRate);
+}
+
+/**
+ * Returns the start phase that makes the alias tone pass through the same samples.
+ */
+export function aliasPhase(frequency: number, sampleRate: number, startPhase: number): number {
+  const isFoldedBack = Math.round(frequency / sampleRate) * sampleRate > frequency;
+  return isFoldedBack ? 0.5 - startPhase : startPhase;
 }
 
 /**
