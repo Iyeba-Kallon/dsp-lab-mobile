@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { generateSignal, SignalType, mixSignals, isClipping, detectClipRatio } from '@/utils/dsp';
+import { generateSignal, SignalType, mixSignals, clampSignal, detectClipRatio } from '@/utils/dsp';
 
 export interface SlotConfig {
   type: SignalType;
@@ -36,16 +36,15 @@ export function useMixer({ slots, sampleRate, numSamples }: UseMixerProps) {
     });
 
     // 3. Mix signals
-    const mixedSignal = mixSignals(enabledSignals, enabledGains);
+    const sum = mixSignals(enabledSignals, enabledGains);
 
     // 4. Clipping analysis
-    const clipping = isClipping(mixedSignal);
-    const clipRatio = detectClipRatio(mixedSignal);
+    const clipRatio = detectClipRatio(sum);
 
     return {
       individualSignals,
-      mixedSignal,
-      clipping,
+      mixedSignal: clampSignal(sum),
+      clipping: clipRatio > 0,
       clipRatio,
     };
   }, [slots, sampleRate, numSamples]);

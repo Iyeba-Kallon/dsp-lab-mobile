@@ -31,13 +31,16 @@ export default function FilterScreen() {
   const [order, setOrder] = useState(32);
 
   const nyquist = sampleRate / 2;
-  const minCutoffHigh = Math.min(cutoff + 100, nyquist);
+  const maxCutoffHigh = nyquist - 50;
+  const maxCutoff = filterType === 'bandpass' ? maxCutoffHigh - 100 : maxCutoffHigh;
+  const activeCutoff = Math.min(cutoff, maxCutoff);
+  const minCutoffHigh = activeCutoff + 100;
   const bandCutoffHigh = Math.max(cutoffHigh, minCutoffHigh);
 
   const { filteredSignal } = useFilter({
     signal: inputSignal,
     filterType,
-    cutoff,
+    cutoff: activeCutoff,
     order,
     sampleRate,
     cutoffHigh: bandCutoffHigh,
@@ -103,9 +106,9 @@ export default function FilterScreen() {
 
           <NeonSlider
             label={filterType === 'bandpass' ? 'Low Cutoff' : 'Cutoff Frequency'}
-            value={cutoff}
+            value={activeCutoff}
             min={20}
-            max={nyquist}
+            max={maxCutoff}
             step={50}
             suffix="Hz"
             onValueChange={setCutoff}
@@ -117,7 +120,7 @@ export default function FilterScreen() {
               label="High Cutoff"
               value={bandCutoffHigh}
               min={minCutoffHigh}
-              max={nyquist}
+              max={maxCutoffHigh}
               step={50}
               suffix="Hz"
               onValueChange={setCutoffHigh}
@@ -126,12 +129,12 @@ export default function FilterScreen() {
           )}
 
           <NeonSlider
-            label="Filter Order (Taps)"
+            label="Filter Order"
             value={order}
             min={4}
             max={64}
             step={2}
-            suffix="Points"
+            suffix={`(${order + 1} taps)`}
             onValueChange={(v) => setOrder(Math.round(v / 2) * 2)}
             color={currentColor}
           />

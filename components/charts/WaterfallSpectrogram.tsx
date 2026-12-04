@@ -1,5 +1,5 @@
 import React, { useMemo, useEffect, useState } from 'react';
-import { View, Text, Dimensions } from 'react-native';
+import { View, Text, Dimensions, Platform } from 'react-native';
 import { 
   Canvas, 
   Rect, 
@@ -45,7 +45,7 @@ export default function WaterfallSpectrogram({
     });
   }, [magnitudes, maxHistory]);
 
-  if (!Skia) {
+  if (Platform.OS === 'web') {
     return (
       <View className="my-4">
         {label && <Text className="text-slate-500 text-[10px] font-mono mb-2 uppercase tracking-widest pl-4">{label}</Text>}

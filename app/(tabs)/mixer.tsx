@@ -108,7 +108,6 @@ export default function MixerScreen() {
           min={0}
           max={1.0}
           step={0.01}
-          suffix="V"
           onValueChange={(val) => updateSlot(index, { gain: val })}
           color={meta.color}
         />
@@ -143,7 +142,7 @@ export default function MixerScreen() {
 
           <View className="mt-6 flex-row justify-between items-center px-2">
              <View>
-               <Text className="text-slate-500 text-[10px] font-mono uppercase tracking-tight">Clip Headroom</Text>
+               <Text className="text-slate-500 text-[10px] font-mono uppercase tracking-tight">Clipped Samples</Text>
                <Text className={`font-mono text-lg font-bold ${clipping ? 'text-rose-400' : 'text-emerald-400'}`}>
                  {(clipRatio * 100).toFixed(1)}% {clipping ? 'OVER' : 'OK'}
                </Text>
@@ -157,7 +156,7 @@ export default function MixerScreen() {
           {clipping && (
             <GlassCard className="mt-6 border-rose-500/20 bg-rose-500/5">
               <Text className="text-rose-200 text-xs font-mono leading-relaxed">
-                <Text className="font-bold uppercase">Signal Distortion Detected:</Text> Summed amplitude exceeds 1.0 peak-to-peak. Reduce individual channel gains to normalize the output.
+                <Text className="font-bold uppercase">Signal Distortion Detected:</Text> Summed amplitude exceeds ±1.0. Reduce individual channel gains to normalize the output.
               </Text>
             </GlassCard>
           )}

@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, StatusBar } from 'react-native';
-import { generateSignal, SignalType } from '@/utils/dsp';
+import { aliasFrequency, generateSignal, SignalType } from '@/utils/dsp';
 import GlowSignalPlot from '@/components/charts/GlowSignalPlot';
 import NeonSlider from '@/components/inputs/NeonSlider';
 import GlassCard from '@/components/ui/GlassCard';
@@ -21,14 +21,8 @@ export default function AliasingScreen() {
     return generateSignal(SignalType.SINE, freq, 0.8, sampleRate, 128);
   }, [freq]);
 
-  const aliasedFreq = useMemo(() => {
-    const f = freq;
-    const fs = sampleRate;
-    if (f <= nyquist) return f;
-    const fold = Math.round(f / fs);
-    return Math.abs(f - fold * fs);
-  }, [freq, sampleRate]);
-
+  const aliasedFreq = aliasFrequency(freq, sampleRate);
+  const isSafe = freq < nyquist;
   const isAliased = freq > nyquist;
 
   return (
@@ -53,8 +47,8 @@ export default function AliasingScreen() {
             <View className="h-6" />
             <GlowSignalPlot 
                 data={sampledSignal} 
-                color={isAliased ? Colors.neon.magenta : Colors.neon.green} 
-                label={`Reconstructed @ ${sampleRate}Hz ${isAliased ? '(ALIASED)' : '(SAFE)'}`} 
+                color={isSafe ? Colors.neon.green : Colors.neon.magenta} 
+                label={`Samples @ ${sampleRate}Hz ${isSafe ? '(SAFE)' : isAliased ? '(ALIASED)' : '(AT NYQUIST)'}`} 
                 height={200}
             />
         </View>
@@ -64,7 +58,7 @@ export default function AliasingScreen() {
           <View className="flex-row justify-between items-center mb-6">
              <View>
                <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-1">Target Frequency</Text>
-               <Text className={`text-xl font-bold font-mono ${isAliased ? 'text-rose-400' : 'text-teal-400'}`}>
+               <Text className={`text-xl font-bold font-mono ${isSafe ? 'text-teal-400' : 'text-rose-400'}`}>
                  {freq.toLocaleString()} Hz
                </Text>
              </View>
@@ -82,21 +76,27 @@ export default function AliasingScreen() {
             step={50}
             suffix="Hz"
             onValueChange={setFreq}
-            color={isAliased ? Colors.neon.magenta : Colors.neon.cyan}
+            color={isSafe ? Colors.neon.cyan : Colors.neon.magenta}
           />
         </GlassCard>
 
         {/* Diagnostic Box */}
-        {isAliased ? (
+        {!isSafe ? (
           <GlassCard className="border-white/20 bg-rose-500/5 mb-8">
              <View className="flex-row gap-3 items-center mb-3">
                 <View className="w-2 h-2 rounded-full bg-rose-500" />
-                <Text className="text-rose-400 font-bold uppercase text-[10px] tracking-widest">Folding Violation</Text>
+                <Text className="text-rose-400 font-bold uppercase text-[10px] tracking-widest">{isAliased ? 'Folding Violation' : 'Nyquist Boundary'}</Text>
              </View>
              <Text className="text-rose-200/80 text-xs font-mono leading-relaxed">
-               The frequency exceeds the Nyquist limit. The sampler cannot distinguish cycles, causing 
-               the energy to fold back to <Text className="text-white font-bold">{aliasedFreq.toFixed(0)} Hz</Text>. 
-               This is a permanent loss of information.
+               {isAliased ? (
+                 <>
+                   The frequency exceeds the Nyquist limit. The sampler cannot distinguish cycles, causing 
+                   the energy to fold back to <Text className="text-white font-bold">{aliasedFreq.toFixed(0)} Hz</Text>. 
+                   This is a permanent loss of information.
+                 </>
+               ) : (
+                 'At exactly the Nyquist limit the samples depend on phase. This sine is sampled only at its zero crossings, so it reads as silence.'
+               )}
              </Text>
           </GlassCard>
         ) : (

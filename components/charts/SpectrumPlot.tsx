@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Text, Dimensions } from 'react-native';
+import { View, Text, Dimensions, Platform } from 'react-native';
 import { BarChart } from 'react-native-gifted-charts';
 import { 
   Canvas, 
@@ -65,7 +65,7 @@ export default function SpectrumPlot({
 
   const barWidth = usableWidth / barData.length;
 
-  if (!Skia) {
+  if (Platform.OS === 'web') {
     const giftedBarData = barData.map(m => ({ value: m, frontColor: color }));
     return (
        <View className="bg-slate-900 p-4 rounded-xl mx-4">

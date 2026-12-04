@@ -70,6 +70,7 @@ export default function NeonSlider({
         onLayout={onLayout}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
         onResponderGrant={handleGrant}
         onResponderMove={(event) => updateValue(event.nativeEvent.pageX)}
         className="h-6 justify-center"
@@ -93,8 +94,8 @@ export default function NeonSlider({
 
         {/* Knob */}
         <View 
-           pointerEvents="none"
            style={{ 
+             pointerEvents: 'none',
              left: `${percentage}%`, 
              marginLeft: -6,
              backgroundColor: '#0f172a',

@@ -5,10 +5,23 @@ import FFT from 'fft.js';
  * All signal data is Float32Array of samples.
  */
 
-export enum SignalType {
-  SINE = 'sine',
-  SQUARE = 'square',
-  SAWTOOTH = 'sawtooth',
+export const SignalType = {
+  SINE: 'sine',
+  SQUARE: 'square',
+  SAWTOOTH: 'sawtooth',
+} as const;
+export type SignalType = (typeof SignalType)[keyof typeof SignalType];
+
+function assertValid(condition: boolean, message: string) {
+  if (!condition) throw new RangeError(message);
+}
+
+function assertSampleRate(sampleRate: number) {
+  assertValid(sampleRate > 0 && sampleRate < Infinity, 'sampleRate must be a positive number');
+}
+
+function assertFrequency(frequency: number) {
+  assertValid(frequency >= 0 && frequency < Infinity, 'frequency must be zero or a positive number');
 }
 
 /**
@@ -21,22 +34,26 @@ export function generateSignal(
   sampleRate: number,
   numSamples: number
 ): Float32Array {
+  assertSampleRate(sampleRate);
+  assertFrequency(frequency);
+  assertValid(Number.isFinite(amplitude), 'amplitude must be a finite number');
+  assertValid(Number.isInteger(numSamples) && numSamples >= 0, 'numSamples must be a whole number');
+
   const signal = new Float32Array(numSamples);
-  const angularFreq = (2 * Math.PI * frequency) / sampleRate;
 
   for (let i = 0; i < numSamples; i++) {
-    const t = i;
-    const phase = angularFreq * t;
+    const cycles = (frequency * i) / sampleRate;
+    const phase = cycles - Math.floor(cycles);
 
     switch (type) {
       case SignalType.SINE:
-        signal[i] = amplitude * Math.sin(phase);
+        signal[i] = amplitude * Math.sin(2 * Math.PI * phase);
         break;
       case SignalType.SQUARE:
-        signal[i] = amplitude * (Math.sin(phase) >= 0 ? 1 : -1);
+        signal[i] = amplitude * (phase < 0.5 ? 1 : -1);
         break;
       case SignalType.SAWTOOTH:
-        signal[i] = amplitude * (((phase % (2 * Math.PI)) / Math.PI) - 1);
+        signal[i] = amplitude * (2 * phase - 1);
         break;
     }
   }
@@ -65,35 +82,16 @@ export function applyFIR(signal: Float32Array, kernel: number[] | Float32Array):
 }
 
 /**
- * Designs a simple Sinc-windowed FIR Low-Pass filter.
- */
-export function designLowPass(cutoff: number, fSample: number, order: number): number[] {
-  const kernel = new Array(order + 1);
-  const fc = cutoff / fSample;
-  const M = order;
-
-  for (let i = 0; i <= M; i++) {
-    if (i === M / 2) {
-      kernel[i] = 2 * Math.PI * fc;
-    } else {
-      const x = i - M / 2;
-      kernel[i] = Math.sin(2 * Math.PI * fc * x) / x;
-    }
-    // Hamming window for better stop-band attenuation
-    kernel[i] *= (0.54 - 0.46 * Math.cos((2 * Math.PI * i) / M));
-  }
-
-  // Normalize to unit gain at DC
-  const sum = kernel.reduce((a, b) => a + b, 0);
-  return kernel.map(v => v / sum);
-}
-
-/**
- * Computes the FFT and returns frequencies and magnitudes.
+ * Computes the single-sided amplitude spectrum, zero-padding to a power of two.
  */
 export function computeFFT(signal: Float32Array, sampleRate: number): { frequencies: number[], magnitudes: number[] } {
+  assertSampleRate(sampleRate);
+
   const n = signal.length;
-  const fftSize = Math.pow(2, Math.ceil(Math.log2(n)));
+  if (n === 0) return { frequencies: [], magnitudes: [] };
+
+  let fftSize = 2;
+  while (fftSize < n) fftSize *= 2;
   const f = new FFT(fftSize);
   
   const input = new Float32Array(fftSize);
@@ -102,22 +100,18 @@ export function computeFFT(signal: Float32Array, sampleRate: number): { frequenc
   const out = f.createComplexArray();
   f.realTransform(out, input);
   
-  const half = fftSize / 2;
-  const frequencies = new Array(half);
-  const magnitudes = new Float32Array(half);
+  const nyquistBin = fftSize / 2;
+  const frequencies: number[] = [];
+  const magnitudes: number[] = [];
   
-  for (let i = 0; i < half; i++) {
-    const re = out[2 * i];
-    const im = out[2 * i + 1];
-    // Normalize and compute magnitude
-    magnitudes[i] = Math.sqrt(re * re + im * im) / half;
-    frequencies[i] = (i / fftSize) * sampleRate;
+  for (let i = 0; i <= nyquistBin; i++) {
+    // Every bin except DC and Nyquist shares its amplitude with a negative-frequency twin.
+    const sides = i === 0 || i === nyquistBin ? 1 : 2;
+    magnitudes.push((sides * Math.hypot(out[2 * i], out[2 * i + 1])) / n);
+    frequencies.push((i / fftSize) * sampleRate);
   }
   
-  return { 
-    frequencies, 
-    magnitudes: Array.from(magnitudes) 
-  };
+  return { frequencies, magnitudes };
 }
 
 /**
@@ -138,8 +132,7 @@ export function computeRMS(signal: Float32Array): number {
 export function computePeak(signal: Float32Array): number {
   let peak = 0;
   for (let i = 0; i < signal.length; i++) {
-    const abs = Math.abs(signal[i]);
-    if (abs > peak) peak = abs;
+    peak = Math.max(peak, Math.abs(signal[i]));
   }
   return peak;
 }
@@ -157,12 +150,13 @@ export function computeMean(signal: Float32Array): number {
 }
 /**
  * Combines multiple signals with independent gain controls.
- * Clamps output to [-1, 1].
+ * The sum is not clamped, so clipping can be measured from it.
  */
 export function mixSignals(
   signals: Float32Array[],
   gains: number[]
 ): Float32Array {
+  assertValid(gains.length === signals.length && gains.every(Number.isFinite), 'each signal needs a finite gain');
   if (signals.length === 0) return new Float32Array(0);
   
   const maxLength = Math.max(...signals.map(s => s.length));
@@ -175,33 +169,38 @@ export function mixSignals(
         sum += signals[s][i] * gains[s];
       }
     }
-    // Clamp to -1.0 to 1.0 range
-    output[i] = Math.max(-1, Math.min(1, sum));
+    output[i] = sum;
   }
 
   return output;
 }
 
 /**
- * Returns true if any sample in the signal hits 1.0 or -1.0.
+ * Limits every sample to [-1, 1].
  */
-export function isClipping(signal: Float32Array): boolean {
-  for (let i = 0; i < signal.length; i++) {
-    if (signal[i] >= 1.0 || signal[i] <= -1.0) return true;
-  }
-  return false;
+export function clampSignal(signal: Float32Array): Float32Array {
+  return signal.map(value => Math.max(-1, Math.min(1, value)));
 }
 
 /**
- * Returns ratio of clipped samples (0.0 - 1.0).
+ * Returns the ratio of samples beyond ±1 (0.0 - 1.0).
  */
 export function detectClipRatio(signal: Float32Array): number {
   if (signal.length === 0) return 0;
   let clipCount = 0;
   for (let i = 0; i < signal.length; i++) {
-    if (signal[i] >= 1.0 || signal[i] <= -1.0) clipCount++;
+    if (Math.abs(signal[i]) > 1) clipCount++;
   }
   return clipCount / signal.length;
+}
+
+/**
+ * Returns the frequency between 0 and Nyquist that a sampled tone appears at.
+ */
+export function aliasFrequency(frequency: number, sampleRate: number): number {
+  assertSampleRate(sampleRate);
+  assertFrequency(frequency);
+  return Math.abs(frequency - Math.round(frequency / sampleRate) * sampleRate);
 }
 
 /**
@@ -210,6 +209,8 @@ export function detectClipRatio(signal: Float32Array): number {
 export function convolve(x: Float32Array, h: Float32Array): Float32Array {
   const n = x.length;
   const m = h.length;
+  if (n === 0 || m === 0) return new Float32Array(0);
+
   const result = new Float32Array(n + m - 1);
 
   for (let i = 0; i < n + m - 1; i++) {
@@ -224,9 +225,10 @@ export function convolve(x: Float32Array, h: Float32Array): Float32Array {
 
   return result;
 }
+
 /**
- * Advanced FIR filter application using Hamming-windowed sinc kernels.
- * Supports: 'lowpass', 'highpass', 'bandpass'
+ * Filters a signal with a Hamming-windowed sinc kernel of order + 1 taps.
+ * The output is delayed by order / 2 samples.
  */
 export function applyFIRFilter(
   signal: Float32Array,
@@ -234,12 +236,21 @@ export function applyFIRFilter(
   order: number,
   type: 'lowpass' | 'highpass' | 'bandpass',
   sampleRate: number,
-  cutoffHigh?: number
+  cutoffHigh = 0
 ): Float32Array {
+  const nyquist = sampleRate / 2;
+  assertSampleRate(sampleRate);
+  assertValid(order > 0 && order % 2 === 0, 'order must be a positive even number');
+  assertValid(cutoff > 0 && cutoff < nyquist, 'cutoff must be between 0 and Nyquist');
+  assertValid(
+    type !== 'bandpass' || (cutoffHigh > cutoff && cutoffHigh < nyquist),
+    'cutoffHigh must be between cutoff and Nyquist'
+  );
+
   const M = order;
   const kernel = new Float32Array(M + 1);
   const fc = cutoff / sampleRate;
-  const fc2 = cutoffHigh ? cutoffHigh / sampleRate : 0;
+  const fc2 = cutoffHigh / sampleRate;
 
   // 1. Design the kernel
   for (let n = 0; n <= M; n++) {
@@ -264,18 +275,10 @@ export function applyFIRFilter(
     kernel[n] *= (0.54 - 0.46 * Math.cos((2 * Math.PI * n) / M));
   }
 
-  // 2. Normalize (Lowpass and Bandpass to 1.0 gain at center, Highpass to 1.0 at Nyquist)
-  // For simplicity, we normalize by the sum of coefficients for lowpass/bandpass
-  if (type !== 'highpass') {
-    const sum = kernel.reduce((a, b) => a + b, 0);
-    if (Math.abs(sum) > 0) {
-      for (let i = 0; i < kernel.length; i++) kernel[i] /= sum;
-    }
-  } else {
-    // For highpass, we can normalize such that sum(abs(kernel)) is reasonable or just leave it
-    // Spectral inversion usually preserves gain levels if the base LP was normalized.
-    // Let's do a simple sum-based normalization on the base LP part before inversion for better stability.
-  }
+  // 2. Normalize to unit gain at DC, Nyquist or the centre of the band
+  const reference = { lowpass: 0, highpass: 0.5, bandpass: (fc + fc2) / 2 }[type];
+  const gain = kernel.reduce((sum, h, n) => sum + h * Math.cos(2 * Math.PI * reference * (n - M / 2)), 0);
+  for (let i = 0; i < kernel.length; i++) kernel[i] /= gain;
 
   // 3. Apply the filter (Time-domain convolution)
   return applyFIR(signal, kernel);
