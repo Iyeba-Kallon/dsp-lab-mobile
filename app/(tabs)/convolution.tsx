@@ -41,7 +41,7 @@ export default function ConvolutionScreen() {
         
         {/* Header */}
         <View className="mb-8 pt-6">
-          <Text className="text-white text-3xl font-bold tracking-tight">Wave <Text style={{ color: Colors.neon.amber }}>Convolution</Text></Text>
+          <Text className="text-white text-3xl font-bold tracking-tight">Wave <Text style={{ color: Colors.neon.yellow }}>Convolution</Text></Text>
           <Text className="text-slate-500 text-xs font-mono mt-1 tracking-widest uppercase">Linear System Processing</Text>
         </View>
 
@@ -56,7 +56,7 @@ export default function ConvolutionScreen() {
             <View className="h-4" />
             <GlowSignalPlot 
                 data={kernel} 
-                color={Colors.neon.amber} 
+                color={Colors.neon.yellow} 
                 label="Impulse Response h(n)" 
                 height={100}
             />
@@ -92,12 +92,12 @@ export default function ConvolutionScreen() {
             step={1}
             suffix=" Taps"
             onValueChange={setKernelSize}
-            color={Colors.neon.amber}
+            color={Colors.neon.yellow}
           />
         </GlassCard>
 
         {/* Education Section */}
-        <GlassCard borderAlpha={0.1}>
+        <GlassCard>
           <Text className="text-white font-bold mb-3">Mathematical Insight</Text>
           <Text className="text-slate-400 text-xs font-mono leading-relaxed">
             Convolution "slides" the kernel <Text className="text-amber-400">h(n)</Text> across the input <Text className="text-teal-400">x(n)</Text>. 

@@ -84,7 +84,7 @@ export default function LibraryScreen() {
         {/* Futures Section */}
         <View className="mt-12">
             <Text className="text-slate-500 text-[10px] uppercase font-mono tracking-widest mb-6 ml-2">Protocol Roadmap</Text>
-            <GlassCard borderAlpha={0.1} className="bg-indigo-500/5">
+            <GlassCard className="bg-indigo-500/5">
                 <View className="flex-row gap-4">
                     <SymbolView name="sparkles" tintColor={Colors.neon.blue} size={22} />
                     <View className="flex-1">

@@ -88,7 +88,7 @@ export default function AliasingScreen() {
 
         {/* Diagnostic Box */}
         {isAliased ? (
-          <GlassCard borderAlpha={0.2} className="bg-rose-500/5 mb-8">
+          <GlassCard className="border-white/20 bg-rose-500/5 mb-8">
              <View className="flex-row gap-3 items-center mb-3">
                 <View className="w-2 h-2 rounded-full bg-rose-500" />
                 <Text className="text-rose-400 font-bold uppercase text-[10px] tracking-widest">Folding Violation</Text>
@@ -100,13 +100,13 @@ export default function AliasingScreen() {
              </Text>
           </GlassCard>
         ) : (
-          <GlassCard borderAlpha={0.2} className="bg-emerald-500/5 mb-8">
+          <GlassCard className="border-white/20 bg-emerald-500/5 mb-8">
              <View className="flex-row gap-3 items-center mb-3">
                 <View className="w-2 h-2 rounded-full bg-emerald-500" />
                 <Text className="text-emerald-400 font-bold uppercase text-[10px] tracking-widest">Sampling Valid</Text>
              </View>
              <Text className="text-emerald-200/80 text-xs font-mono leading-relaxed">
-               The current frequency is within the safe zone (< Nyquist). The Whittaker–Shannon 
+               The current frequency is within the safe zone (&lt; Nyquist). The Whittaker–Shannon 
                interpolation formula can perfectly reconstruct this signal from its discrete samples.
              </Text>
           </GlassCard>

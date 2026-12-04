@@ -30,13 +30,17 @@ export default function FilterScreen() {
   const [cutoffHigh, setCutoffHigh] = useState(2000);
   const [order, setOrder] = useState(32);
 
+  const nyquist = sampleRate / 2;
+  const minCutoffHigh = Math.min(cutoff + 100, nyquist);
+  const bandCutoffHigh = Math.max(cutoffHigh, minCutoffHigh);
+
   const { filteredSignal } = useFilter({
     signal: inputSignal,
     filterType,
     cutoff,
     order,
     sampleRate,
-    cutoffHigh,
+    cutoffHigh: bandCutoffHigh,
   });
 
   const filterTypes = [
@@ -101,7 +105,7 @@ export default function FilterScreen() {
             label={filterType === 'bandpass' ? 'Low Cutoff' : 'Cutoff Frequency'}
             value={cutoff}
             min={20}
-            max={sampleRate / 2}
+            max={nyquist}
             step={50}
             suffix="Hz"
             onValueChange={setCutoff}
@@ -111,9 +115,9 @@ export default function FilterScreen() {
           {filterType === 'bandpass' && (
             <NeonSlider
               label="High Cutoff"
-              value={cutoffHigh}
-              min={cutoff + 100}
-              max={sampleRate / 2}
+              value={bandCutoffHigh}
+              min={minCutoffHigh}
+              max={nyquist}
               step={50}
               suffix="Hz"
               onValueChange={setCutoffHigh}

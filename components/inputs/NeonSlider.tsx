@@ -1,5 +1,5 @@
 import React, { useState, useRef, useMemo } from 'react';
-import { View, Text, PanResponder, Animated, LayoutChangeEvent } from 'react-native';
+import { View, Text, GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 import Colors from '@/constants/Colors';
 
 interface NeonSliderProps {
@@ -24,34 +24,27 @@ export default function NeonSlider({
   suffix = '',
 }: NeonSliderProps) {
   const [width, setWidth] = useState(0);
-  const sliderWidth = useRef(new Animated.Value(0)).current;
+  const trackLeft = useRef(0);
 
   // Percentage for the track
   const percentage = useMemo(() => {
-    return ((value - min) / (max - min)) * 100;
+    if (max <= min) return 0;
+    return Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
   }, [value, min, max]);
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (evt, gestureState) => {
-        handleMove(evt.nativeEvent.locationX);
-      },
-      onPanResponderMove: (evt, gestureState) => {
-        handleMove(evt.nativeEvent.locationX);
-      },
-    })
-  ).current;
-
-  const handleMove = (locationX: number) => {
+  const updateValue = (pageX: number) => {
     if (width <= 0) return;
-    let newValue = (locationX / width) * (max - min) + min;
-    newValue = Math.max(min, Math.min(max, newValue));
-    
-    // Round to step
-    const steppedValue = Math.round(newValue / step) * step;
-    onValueChange(steppedValue);
+    const rawValue = min + ((pageX - trackLeft.current) / width) * (max - min);
+    const steppedValue = Math.round(rawValue / step) * step;
+    const newValue = Math.max(min, Math.min(max, steppedValue));
+    if (newValue !== value) onValueChange(newValue);
+  };
+
+  const handleGrant = (event: GestureResponderEvent) => {
+    const { pageX, locationX } = event.nativeEvent;
+    trackLeft.current = pageX - locationX;
+    updateValue(pageX);
+    return true; // keeps the parent ScrollView from scrolling during a drag
   };
 
   const onLayout = (event: LayoutChangeEvent) => {
@@ -75,7 +68,10 @@ export default function NeonSlider({
 
       <View 
         onLayout={onLayout}
-        {...panResponder.panHandlers}
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderGrant={handleGrant}
+        onResponderMove={(event) => updateValue(event.nativeEvent.pageX)}
         className="h-6 justify-center"
       >
         {/* Track Background */}
@@ -97,6 +93,7 @@ export default function NeonSlider({
 
         {/* Knob */}
         <View 
+           pointerEvents="none"
            style={{ 
              left: `${percentage}%`, 
              marginLeft: -6,
