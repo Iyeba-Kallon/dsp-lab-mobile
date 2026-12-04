@@ -17,8 +17,7 @@ export default function TabLayout() {
           height: 88,
         },
         tabBarLabelStyle: {
-          fontSize: 10,
-          fontFamily: 'SpaceMono',
+          fontSize: 9,
           paddingBottom: 8,
         }
       }}>

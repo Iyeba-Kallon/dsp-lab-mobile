@@ -134,7 +134,7 @@ export default function GenerateScreen() {
                   className={`flex-1 items-center py-2 rounded-lg border ${config.sampleRate === sr ? 'bg-white/5 border-white/10' : 'border-transparent bg-black/20'}`}
                 >
                   <Text className={`text-[10px] font-mono ${config.sampleRate === sr ? 'text-teal-400' : 'text-slate-600'}`}>
-                    {sr} HZ
+                    {sr} Hz
                   </Text>
                 </Pressable>
               ))}

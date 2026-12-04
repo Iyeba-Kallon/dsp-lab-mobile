@@ -55,7 +55,7 @@ export default function SignalPlot({
 
   return (
     <View className="my-4">
-      <Text className="text-slate-500 text-[10px] font-mono mb-2 uppercase tracking-widest pl-4">{label}</Text>
+      <Text className="text-slate-500 text-[11px] font-mono mb-2 pl-4">{label}</Text>
 
       <View
         role="img"
