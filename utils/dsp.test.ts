@@ -216,6 +216,27 @@ describe('applyFIRFilter', () => {
   });
 });
 
+describe('frequencyResponse', () => {
+  test('a two-tap average follows cos(w / 2), reaching zero at Nyquist', () => {
+    const response = dsp.frequencyResponse(new Float32Array([0.5, 0.5]), 8);
+    assertAllClose(response, [0, 1, 2, 3, 4].map(i => Math.cos((i * Math.PI) / 8)));
+  });
+
+  test('predicts the gain measured by filtering a tone', () => {
+    const response = dsp.frequencyResponse(dsp.designFIRKernel(1000, 32, 'lowpass', FS), 1024);
+    for (const bin of [56, 128, 192]) {
+      const frequency = (bin * FS) / 1024;
+      const output = dsp.applyFIRFilter(sine(frequency, 1, 1056), 1000, 32, 'lowpass', FS);
+      const gain = dsp.computeRMS(output.subarray(32)) * Math.SQRT2;
+      assertClose(response[bin], gain, 1e-5);
+    }
+  });
+
+  test('decibels stop at the floor, including for zero', () => {
+    assertAllClose(dsp.toDecibels(new Float32Array([1, 0.1, 1e-9, 0]), -80), [0, -20, -80, -80], 1e-5);
+  });
+});
+
 describe('mixing and clipping', () => {
   const ones = new Float32Array([1, -1, 0.5]);
 
