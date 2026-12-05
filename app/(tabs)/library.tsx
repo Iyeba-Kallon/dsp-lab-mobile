@@ -1,87 +1,91 @@
-import React, { useState, useCallback } from 'react';
-import { View, Text, Pressable } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import GlassCard from '@/components/ui/GlassCard';
+import { useCallback, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Link, router, useFocusEffect } from 'expo-router';
 import Screen from '@/components/ui/Screen';
-import Colors from '@/constants/Colors';
 import { SavedSignal } from '@/utils/savedSignals';
-import { deleteSignal, loadSignals } from '@/utils/storage';
+import { deleteSignal, loadSignals, saveSignal } from '@/utils/storage';
 
 export default function LibraryScreen() {
-  const [signals, setSignals] = useState<SavedSignal[]>([]);
+  const [signals, setSignals] = useState<SavedSignal[]>();
+  const [deleted, setDeleted] = useState<SavedSignal>();
   const [storageFailed, setStorageFailed] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const update = useCallback(async (change?: () => Promise<void>) => {
     try {
-      setSignals(await loadSignals());
+      await change?.();
+      setSignals((await loadSignals()).sort((a, b) => a.id.localeCompare(b.id)));
       setStorageFailed(false);
+      return true;
     } catch {
       setStorageFailed(true);
+      return false;
     }
   }, []);
 
   useFocusEffect(useCallback(() => {
-    refresh();
-  }, [refresh]));
+    update();
+  }, [update]));
 
-  const remove = async (id: string) => {
-    try {
-      await deleteSignal(id);
-      await refresh();
-    } catch {
-      setStorageFailed(true);
-    }
+  const remove = async (signal: SavedSignal) => {
+    if (await update(() => deleteSignal(signal.id))) setDeleted(signal);
+  };
+
+  const undo = async (signal: SavedSignal) => {
+    setDeleted(undefined);
+    if (!(await update(() => saveSignal(signal)))) setDeleted(signal);
   };
 
   return (
-    <Screen title="Signal" highlight="Library" color={Colors.neon.green} subtitle="Vault of Waveforms">
+    <Screen title="Saved signals">
       {storageFailed && (
-        <Text aria-live="polite" className="text-rose-400 text-xs font-mono mb-6">Device storage is unavailable. Your saved signals could not be updated.</Text>
+        <Text aria-live="polite" className="font-sans text-sm text-warning">
+          Device storage is unavailable. Your saved signals could not be updated.
+        </Text>
       )}
 
-      {signals.length === 0 ? !storageFailed && (
-        <View className="items-center justify-center py-24 px-8">
-          <SymbolView name={{ ios: 'folder.badge.questionmark', android: 'folder_off', web: 'folder_off' }} tintColor="#94a3b8" size={48} />
-          <Text className="text-slate-400 mt-6 text-center font-mono text-xs uppercase tracking-widest leading-loose">
-            No saved signals yet. Save one from the Generate tab.
-          </Text>
+      {deleted && (
+        <View aria-live="polite" className="flex-row items-center justify-between gap-4 pl-4 rounded-md border border-line bg-surface">
+          <Text className="shrink font-sans text-sm text-ink">Deleted "{deleted.name}"</Text>
+          <Pressable role="button" onPress={() => undo(deleted)} className="min-h-[44px] px-4 justify-center">
+            <Text className="font-strong text-sm text-accent">Undo</Text>
+          </Pressable>
         </View>
-      ) : (
-        <View>
-          <Text className="text-slate-400 text-[10px] uppercase font-mono tracking-widest mb-4 ml-2">Stored Signals</Text>
-          {signals.map(signal => (
-            <GlassCard key={signal.id} className="mb-4">
-              <View className="flex-row items-center gap-3">
-                <View className="flex-1 min-w-0">
-                  <Text className="text-white font-bold text-base tracking-tight">{signal.name}</Text>
-                  <View className="flex-row flex-wrap items-center mt-1">
-                    <View className="bg-teal-500/10 px-2 py-0.5 rounded border border-teal-500/20 mr-2">
-                      <Text className="text-teal-400 text-[8px] font-mono uppercase font-bold">{signal.type}</Text>
-                    </View>
-                    <Text className="text-slate-400 text-[10px] font-mono">{signal.frequency} Hz · {signal.amplitude.toFixed(2)} V · {signal.sampleRate} Hz rate</Text>
-                  </View>
-                </View>
-                
-                <Pressable
-                  role="button"
-                  aria-label={`Load ${signal.name}`}
-                  onPress={() => router.navigate({ pathname: '/', params: { saved: signal.id } })}
-                  className="px-4 min-h-[44px] justify-center rounded-full border border-white/20 bg-white/5"
-                >
-                  <Text className="text-white text-xs font-mono font-bold">Load</Text>
-                </Pressable>
+      )}
 
-                <Pressable
-                  role="button"
-                  aria-label={`Delete ${signal.name}`}
-                  onPress={() => remove(signal.id)}
-                  className="p-3 bg-rose-500/5 rounded-full border border-rose-500/10"
-                >
-                  <SymbolView name={{ ios: 'trash', android: 'delete', web: 'delete' }} tintColor={Colors.neon.magenta} size={18} />
-                </Pressable>
+      {signals?.length === 0 && !storageFailed && (
+        <View className="items-start">
+          <Text className="font-sans text-base text-muted">Signals you save on the Generate screen appear here.</Text>
+          <Link href="/" className="py-3 font-strong text-base text-accent">Generate a signal</Link>
+        </View>
+      )}
+
+      {signals && signals.length > 0 && (
+        <View className="border-t border-line">
+          {signals.map(signal => (
+            <View key={signal.id} className="flex-row items-center gap-2 py-3 border-b border-line">
+              <View className="flex-1 min-w-0">
+                <Text className="font-strong text-base text-ink">{signal.name}</Text>
+                <Text className="mt-1 font-mono text-xs leading-5 text-muted">
+                  {signal.type}, {signal.frequency} Hz, amplitude {signal.amplitude.toFixed(2)}, sampled at {signal.sampleRate} Hz
+                </Text>
               </View>
-            </GlassCard>
+              <Pressable
+                role="button"
+                aria-label={`Load ${signal.name}`}
+                onPress={() => router.navigate({ pathname: '/', params: { saved: signal.id } })}
+                className="min-h-[44px] px-4 justify-center rounded-md border border-accent"
+              >
+                <Text className="font-strong text-sm text-accent">Load</Text>
+              </Pressable>
+              <Pressable
+                role="button"
+                aria-label={`Delete ${signal.name}`}
+                onPress={() => remove(signal)}
+                className="min-h-[44px] px-3 justify-center"
+              >
+                <Text className="font-sans text-sm text-muted">Delete</Text>
+              </Pressable>
+            </View>
           ))}
         </View>
       )}

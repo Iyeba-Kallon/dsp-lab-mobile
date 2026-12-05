@@ -1,19 +1,27 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, Pressable } from 'react-native';
-import { FilterType, generateSignal, SignalType } from '@/utils/dsp';
-import { useFilter } from '@/hooks/useFilter';
+import { useMemo, useState } from 'react';
+import { Text } from 'react-native';
 import SignalPlot from '@/components/charts/SignalPlot';
-import NeonSlider from '@/components/inputs/NeonSlider';
-import GlassCard from '@/components/ui/GlassCard';
+import OptionGroup from '@/components/inputs/OptionGroup';
+import Slider from '@/components/inputs/Slider';
 import Screen from '@/components/ui/Screen';
-import Colors from '@/constants/Colors';
+import colors from '@/constants/colors.json';
+import { RESPONSE_FLOOR_DB, useFilter } from '@/hooks/useFilter';
+import { FilterType, generateSignal, SignalType } from '@/utils/dsp';
+
+const SAMPLE_RATE = 8000;
+const NYQUIST = SAMPLE_RATE / 2;
+const MAX_CUTOFF = NYQUIST - 50;
+const MIN_BANDWIDTH = 100;
+
+const FILTER_TYPES: { value: FilterType; label: string }[] = [
+  { value: 'lowpass', label: 'Low pass' },
+  { value: 'highpass', label: 'High pass' },
+  { value: 'bandpass', label: 'Band pass' },
+];
 
 export default function FilterScreen() {
-  const sampleRate = 8000;
-  const numSamples = 1024;
-  
-  const inputSignal = useMemo(
-    () => generateSignal(SignalType.SINE, 440, 0.7, sampleRate, numSamples).map(value => value + (Math.random() * 2 - 1) * 0.2),
+  const signal = useMemo(
+    () => generateSignal(SignalType.SINE, 440, 0.7, SAMPLE_RATE, 1024).map(value => value + (Math.random() * 2 - 1) * 0.2),
     []
   );
 
@@ -22,117 +30,78 @@ export default function FilterScreen() {
   const [cutoffHigh, setCutoffHigh] = useState(2000);
   const [order, setOrder] = useState(32);
 
-  const nyquist = sampleRate / 2;
-  const maxCutoffHigh = nyquist - 50;
-  const maxCutoff = filterType === 'bandpass' ? maxCutoffHigh - 100 : maxCutoffHigh;
+  const isBandPass = filterType === 'bandpass';
+  const maxCutoff = isBandPass ? MAX_CUTOFF - MIN_BANDWIDTH : MAX_CUTOFF;
   const activeCutoff = Math.min(cutoff, maxCutoff);
-  const minCutoffHigh = activeCutoff + 100;
-  const bandCutoffHigh = Math.max(cutoffHigh, minCutoffHigh);
+  const minCutoffHigh = activeCutoff + MIN_BANDWIDTH;
+  const activeCutoffHigh = Math.max(cutoffHigh, minCutoffHigh);
 
-  const { filteredSignal } = useFilter({
-    signal: inputSignal,
+  const { filteredSignal, responseDb } = useFilter({
+    signal,
     filterType,
     cutoff: activeCutoff,
     order,
-    sampleRate,
-    cutoffHigh: bandCutoffHigh,
+    sampleRate: SAMPLE_RATE,
+    cutoffHigh: activeCutoffHigh,
   });
 
-  const filterTypes: { id: FilterType; label: string; color: string }[] = [
-    { id: 'lowpass', label: 'Low Pass', color: Colors.neon.green },
-    { id: 'highpass', label: 'High Pass', color: Colors.neon.violet },
-    { id: 'bandpass', label: 'Band Pass', color: Colors.neon.magenta },
-  ];
-
-  const currentColor = filterTypes.find(t => t.id === filterType)?.color || Colors.neon.cyan;
+  const cutoffs = isBandPass ? [activeCutoff, activeCutoffHigh] : [activeCutoff];
+  const typeLabel = FILTER_TYPES.find(({ value }) => value === filterType)?.label;
 
   return (
-    <Screen title="Signal" highlight="Filter" color={Colors.neon.green} subtitle="FIR DSP Core">
-      <View className="mb-8">
-          <SignalPlot
-              xStep={1000 / sampleRate}
-              xMax={20}
-              data={inputSignal} 
-              color={Colors.neon.cyan} 
-              label="Input: 440 Hz + noise (first 20 ms)" 
-              height={160}
-          />
-      </View>
-
-      <View className="mb-8">
-          <SignalPlot
-              xStep={1000 / sampleRate}
-              xMax={20}
-              data={filteredSignal} 
-              color={currentColor} 
-              label={`Filtered output: ${filterType} (first 20 ms)`} 
-              height={200}
-          />
-      </View>
-
-      <GlassCard>
-        <View className="mb-8">
-           <Text className="text-slate-400 text-[10px] uppercase font-mono tracking-widest mb-4">Filter Architecture</Text>
-           <View className="flex-row gap-2">
-             {filterTypes.map((type) => (
-               <Pressable
-                 key={type.id}
-                 role="button"
-                 aria-pressed={filterType === type.id}
-                 accessibilityState={{ selected: filterType === type.id }}
-                 onPress={() => setFilterType(type.id)}
-                 className={`flex-1 min-h-[44px] justify-center items-center rounded-xl border ${filterType === type.id ? 'bg-white/5 border-white/20' : 'border-transparent bg-black/20'}`}
-               >
-                 <Text className={`text-[10px] font-mono uppercase tracking-tighter ${filterType === type.id ? 'text-white font-bold' : 'text-slate-400'}`}>
-                   {type.label}
-                 </Text>
-               </Pressable>
-             ))}
-           </View>
-        </View>
-
-        <NeonSlider
-          label={filterType === 'bandpass' ? 'Low Cutoff' : 'Cutoff Frequency'}
-          value={activeCutoff}
-          min={20}
-          max={maxCutoff}
-          step={50}
-          suffix="Hz"
-          onValueChange={setCutoff}
-          color={currentColor}
+    <Screen
+      title="FIR filter"
+      chart={
+        <SignalPlot
+          title="Frequency response (dB)"
+          series={[{ label: 'Gain', data: responseDb, xStep: NYQUIST / (responseDb.length - 1), color: colors.accent }]}
+          xTicks={[0, 1000, 2000, 3000, 4000]}
+          xUnit="Hz"
+          yTicks={[RESPONSE_FLOOR_DB, -60, -40, -20, 0]}
+          cutoffs={cutoffs}
+          description={`${typeLabel}, order ${order}, cutoff ${cutoffs.join(' and ')} Hz.`}
         />
-
-        {filterType === 'bandpass' && (
-          <NeonSlider
-            label="High Cutoff"
-            value={bandCutoffHigh}
-            min={minCutoffHigh}
-            max={maxCutoffHigh}
+      }
+      controls={
+        <>
+          <OptionGroup label="Type" options={FILTER_TYPES} value={filterType} onChange={setFilterType} />
+          <Slider
+            label={isBandPass ? 'Low cutoff' : 'Cutoff'}
+            value={activeCutoff}
+            min={20}
+            max={maxCutoff}
             step={50}
-            suffix="Hz"
-            onValueChange={setCutoffHigh}
-            color={currentColor}
+            unit="Hz"
+            onValueChange={setCutoff}
           />
-        )}
-
-        <NeonSlider
-          label="Filter Order"
-          value={order}
-          min={4}
-          max={64}
-          step={2}
-          suffix={`(${order + 1} taps)`}
-          onValueChange={(v) => setOrder(Math.round(v / 2) * 2)}
-          color={currentColor}
-        />
-
-        <View className="mt-4 pt-4 border-t border-white/5 flex-row justify-between items-center">
-           <View>
-              <Text className="text-slate-400 text-[10px] font-mono uppercase tracking-tight">Window Function</Text>
-              <Text className="text-white text-xs font-bold font-mono">Hamming Window</Text>
-           </View>
-        </View>
-      </GlassCard>
+          {isBandPass && (
+            <Slider
+              label="High cutoff"
+              value={activeCutoffHigh}
+              min={minCutoffHigh}
+              max={MAX_CUTOFF}
+              step={50}
+              unit="Hz"
+              onValueChange={setCutoffHigh}
+            />
+          )}
+          <Slider label="Order" value={order} min={4} max={64} step={2} onValueChange={setOrder} />
+        </>
+      }
+    >
+      <SignalPlot
+        title="440 Hz tone with noise, first 20 ms"
+        series={[
+          { label: 'Input', data: signal, xStep: 1000 / SAMPLE_RATE, color: colors.input },
+          { label: 'Output', data: filteredSignal, xStep: 1000 / SAMPLE_RATE, color: colors.output },
+        ]}
+        xTicks={[0, 5, 10, 15, 20]}
+      />
+      <Text className="max-w-2xl font-sans text-sm leading-6 text-muted">
+        A higher order narrows the transition between the frequencies that pass and the ones that are blocked. It also
+        blocks more, until the Hamming window limits it at about 50 dB. The cost is delay: half the order,
+        here {order / 2} samples. Gains below {RESPONSE_FLOOR_DB} dB are drawn at {RESPONSE_FLOOR_DB} dB.
+      </Text>
     </Screen>
   );
 }

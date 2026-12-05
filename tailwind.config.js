@@ -1,13 +1,15 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
+  content: ["./app/**/*.tsx", "./components/**/*.tsx"],
   presets: [require("nativewind/preset")],
   theme: {
     extend: {
+      colors: require("./constants/colors.json"),
       fontFamily: {
-        mono: ["SpaceMono"],
+        sans: ["IBMPlexSans", "system-ui", "sans-serif"],
+        strong: ["IBMPlexSans-SemiBold", "system-ui", "sans-serif"],
+        mono: ["IBMPlexMono", "monospace"],
       },
     },
   },
-  plugins: [],
 };

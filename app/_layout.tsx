@@ -12,7 +12,9 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+    IBMPlexSans: require('../assets/fonts/IBMPlexSans-Regular.ttf'),
+    'IBMPlexSans-SemiBold': require('../assets/fonts/IBMPlexSans-SemiBold.ttf'),
+    IBMPlexMono: require('../assets/fonts/IBMPlexMono-Regular.ttf'),
   });
   const ready = loaded || error !== null; // the system font is a usable fallback
 

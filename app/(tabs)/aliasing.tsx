@@ -1,123 +1,79 @@
-import React, { useState } from 'react';
-import { View, Text } from 'react-native';
-import { aliasFrequency, aliasPhase, computePeak, generateSignal, SignalType } from '@/utils/dsp';
+import { useState } from 'react';
+import { Text, View } from 'react-native';
 import SignalPlot from '@/components/charts/SignalPlot';
-import NeonSlider from '@/components/inputs/NeonSlider';
-import GlassCard from '@/components/ui/GlassCard';
+import Slider from '@/components/inputs/Slider';
 import Screen from '@/components/ui/Screen';
-import Colors from '@/constants/Colors';
+import colors from '@/constants/colors.json';
+import { aliasFrequency, aliasPhase, computePeak, generateSignal, SignalType } from '@/utils/dsp';
 
 const AMPLITUDE = 0.8;
 const DURATION_MS = 5;
+const SAMPLE_RATE = 4000;
+const NYQUIST = SAMPLE_RATE / 2;
 const CURVE_RATE = 128000; // dense enough to draw a smooth curve
 
+function tone(frequency: number, rate: number, startPhase: number) {
+  return generateSignal(SignalType.SINE, frequency, AMPLITUDE, rate, (rate * DURATION_MS) / 1000 + 1, startPhase);
+}
+
 export default function AliasingScreen() {
-  const [freq, setFreq] = useState(1000);
+  const [frequency, setFrequency] = useState(3000);
   const [phaseDegrees, setPhaseDegrees] = useState(0);
   const phase = phaseDegrees / 360;
-  const sampleRate = 4000;
-  const nyquist = sampleRate / 2;
 
-  const aliasedFreq = aliasFrequency(freq, sampleRate);
-  const isSafe = freq < nyquist;
-  const isAliased = freq > nyquist;
+  const alias = aliasFrequency(frequency, SAMPLE_RATE);
+  const samples = tone(frequency, SAMPLE_RATE, phase);
+  const aliasCurve = {
+    label: 'Alias',
+    data: tone(alias, CURVE_RATE, aliasPhase(frequency, SAMPLE_RATE, phase)),
+    xStep: 1000 / CURVE_RATE,
+    color: colors.output,
+  };
 
-  const tone = (frequency: number, rate: number, startPhase: number) =>
-    generateSignal(SignalType.SINE, frequency, AMPLITUDE, rate, (rate * DURATION_MS) / 1000 + 1, startPhase);
-
-  const samples = tone(freq, sampleRate, phase);
-  const original = tone(freq, CURVE_RATE, phase);
-  const lowestMatch = tone(aliasedFreq, CURVE_RATE, aliasPhase(freq, sampleRate, phase));
-  const timeAxis = { xStep: 1000 / CURVE_RATE, xMax: DURATION_MS, markers: { data: samples, xStep: 1000 / sampleRate } };
+  let explanation = `${frequency} Hz is below the Nyquist limit of ${NYQUIST} Hz, half the sample rate. No other tone below the limit fits these samples, so the original can be recovered exactly.`;
+  if (frequency === NYQUIST) {
+    explanation = `At exactly the Nyquist limit the samples depend on phase. This tone has an amplitude of ${AMPLITUDE.toFixed(2)}, but at a start phase of ${phaseDegrees} deg its samples peak at ${computePeak(samples).toFixed(2)}.`;
+  } else if (frequency > NYQUIST) {
+    explanation = `${frequency} Hz is above the Nyquist limit of ${NYQUIST} Hz, half the sample rate. Its samples are identical to those of a ${alias} Hz tone, so the original frequency cannot be recovered.`;
+  }
 
   return (
-    <Screen title="Spectral" highlight="Aliasing" color={Colors.neon.magenta} subtitle="The Nyquist Limit Demo">
-      <View className="mb-8">
+    <Screen
+      title="Aliasing"
+      chart={
+        <>
           <SignalPlot
-              {...timeAxis}
-              data={original}
-              color={Colors.neon.cyan}
-              label={`Original ${freq} Hz tone, dots = samples`}
-              height={180}
+            title={`First ${DURATION_MS} ms`}
+            series={[
+              { label: 'Original', data: tone(frequency, CURVE_RATE, phase), xStep: 1000 / CURVE_RATE, color: colors.input },
+              ...(frequency < NYQUIST ? [] : [aliasCurve]),
+              { label: 'Samples', data: samples, xStep: 1000 / SAMPLE_RATE, color: colors.ink, mark: 'dots' },
+            ]}
+            xTicks={[0, 1, 2, 3, 4, 5]}
+            minHeight={240}
           />
-          <SignalPlot
-              {...timeAxis}
-              data={lowestMatch}
-              color={isSafe ? Colors.neon.green : Colors.neon.magenta}
-              label={`Same samples, lowest matching tone: ${aliasedFreq} Hz ${isSafe ? '(SAFE)' : isAliased ? '(ALIASED)' : '(AT NYQUIST)'}`}
-              height={180}
-          />
-      </View>
-
-      <GlassCard className="mb-8">
-        <View className="flex-row justify-between items-center mb-6">
-           <View>
-             <Text className="text-slate-400 text-[10px] uppercase font-mono tracking-widest mb-1">Target Frequency</Text>
-             <Text className={`text-xl font-bold font-mono ${isSafe ? 'text-teal-400' : 'text-rose-400'}`}>
-               {freq.toLocaleString()} Hz
-             </Text>
-           </View>
-           <View className="items-end">
-             <Text className="text-slate-400 text-[10px] uppercase font-mono tracking-widest mb-1">Nyquist Limit</Text>
-             <Text className="text-white text-xs font-mono">{nyquist} Hz</Text>
-           </View>
-        </View>
-
-        <NeonSlider
-          label="Adjust Oscillator"
-          value={freq}
-          min={100}
-          max={8000}
-          step={50}
-          suffix="Hz"
-          onValueChange={setFreq}
-          color={isSafe ? Colors.neon.cyan : Colors.neon.magenta}
-        />
-
-        <NeonSlider
-          label="Start Phase"
-          value={phaseDegrees}
-          min={0}
-          max={90}
-          step={15}
-          suffix="°"
-          onValueChange={setPhaseDegrees}
-          color={isSafe ? Colors.neon.cyan : Colors.neon.magenta}
-        />
-      </GlassCard>
-
-      {!isSafe ? (
-        <GlassCard className="border-white/20 bg-rose-500/5 mb-8">
-           <View className="flex-row gap-3 items-center mb-3">
-              <View className="w-2 h-2 rounded-full bg-rose-500" />
-              <Text className="text-rose-400 font-bold uppercase text-[10px] tracking-widest">{isAliased ? 'Folding Violation' : 'Nyquist Boundary'}</Text>
-           </View>
-           <Text className="text-rose-200/80 text-xs font-mono leading-relaxed">
-             {isAliased ? (
-               <>
-                 The frequency exceeds the Nyquist limit. Its samples are identical to those of
-                 a <Text className="text-white font-bold">{aliasedFreq} Hz</Text> tone, so the original frequency cannot be recovered.
-               </>
-             ) : (
-               <>
-                 At exactly the Nyquist limit the samples depend on phase. This tone has an amplitude of {AMPLITUDE.toFixed(2)}, but
-                 at {phaseDegrees}° its samples peak at <Text className="text-white font-bold">{computePeak(samples).toFixed(2)}</Text>.
-               </>
-             )}
-           </Text>
-        </GlassCard>
-      ) : (
-        <GlassCard className="border-white/20 bg-emerald-500/5 mb-8">
-           <View className="flex-row gap-3 items-center mb-3">
-              <View className="w-2 h-2 rounded-full bg-emerald-500" />
-              <Text className="text-emerald-400 font-bold uppercase text-[10px] tracking-widest">Sampling Valid</Text>
-           </View>
-           <Text className="text-emerald-200/80 text-xs font-mono leading-relaxed">
-             The frequency is below the Nyquist limit, so no lower tone shares these samples. In theory, the
-             Whittaker–Shannon interpolation formula can recover the original signal exactly.
-           </Text>
-        </GlassCard>
-      )}
+          <View className="flex-row justify-between">
+            {[
+              ['Original', frequency],
+              ['Sampled at', SAMPLE_RATE],
+              ['Appears as', alias],
+            ].map(([label, value]) => (
+              <View key={label}>
+                <Text className="font-sans text-sm text-muted">{label}</Text>
+                <Text className="font-mono text-lg text-ink">{value} Hz</Text>
+              </View>
+            ))}
+          </View>
+        </>
+      }
+      controls={
+        <>
+          <Slider label="Original frequency" value={frequency} min={100} max={8000} step={50} unit="Hz" onValueChange={setFrequency} />
+          <Slider label="Start phase" value={phaseDegrees} min={0} max={90} step={15} unit="deg" onValueChange={setPhaseDegrees} />
+        </>
+      }
+    >
+      <Text className="max-w-2xl font-sans text-sm leading-6 text-muted">{explanation}</Text>
     </Screen>
   );
 }
