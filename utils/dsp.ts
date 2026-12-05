@@ -1,10 +1,5 @@
 import FFT from 'fft.js';
 
-/**
- * DSP mathematical utilities for dsp-lab-mobile.
- * All signal data is Float32Array of samples.
- */
-
 export const SignalType = {
   SINE: 'sine',
   SQUARE: 'square',
@@ -27,7 +22,6 @@ function assertFrequency(frequency: number) {
 }
 
 /**
- * Generates a signal based on frequency, amplitude, and sample rate.
  * startPhase is in cycles, so 0.25 turns a sine into a cosine.
  */
 export function generateSignal(
@@ -66,9 +60,6 @@ export function generateSignal(
   return signal;
 }
 
-/**
- * Applies a basic FIR filter to a signal.
- */
 export function applyFIR(signal: Float32Array, kernel: number[] | Float32Array): Float32Array {
   const output = new Float32Array(signal.length);
   const kernelLen = kernel.length;
@@ -87,6 +78,18 @@ export function applyFIR(signal: Float32Array, kernel: number[] | Float32Array):
 }
 
 /**
+ * Returns interleaved real and imaginary parts. Only the bins from 0 to Nyquist are filled in.
+ */
+function zeroPaddedFFT(signal: Float32Array, fftSize: number): number[] {
+  const fft = new FFT(fftSize);
+  const input = new Float32Array(fftSize);
+  input.set(signal);
+  const spectrum = fft.createComplexArray();
+  fft.realTransform(spectrum, input);
+  return spectrum;
+}
+
+/**
  * Computes the single-sided amplitude spectrum, zero-padding to a power of two.
  */
 export function computeFFT(signal: Float32Array, sampleRate: number): { frequencies: number[], magnitudes: number[] } {
@@ -97,31 +100,22 @@ export function computeFFT(signal: Float32Array, sampleRate: number): { frequenc
 
   let fftSize = 2;
   while (fftSize < n) fftSize *= 2;
-  const f = new FFT(fftSize);
-  
-  const input = new Float32Array(fftSize);
-  input.set(signal);
-  
-  const out = f.createComplexArray();
-  f.realTransform(out, input);
-  
+  const out = zeroPaddedFFT(signal, fftSize);
+
   const nyquistBin = fftSize / 2;
   const frequencies: number[] = [];
   const magnitudes: number[] = [];
-  
+
   for (let i = 0; i <= nyquistBin; i++) {
     // Every bin except DC and Nyquist shares its amplitude with a negative-frequency twin.
     const sides = i === 0 || i === nyquistBin ? 1 : 2;
     magnitudes.push((sides * Math.hypot(out[2 * i], out[2 * i + 1])) / n);
     frequencies.push((i / fftSize) * sampleRate);
   }
-  
+
   return { frequencies, magnitudes };
 }
 
-/**
- * Computes the Root Mean Square of a signal.
- */
 export function computeRMS(signal: Float32Array): number {
   if (signal.length === 0) return 0;
   let sum = 0;
@@ -131,9 +125,6 @@ export function computeRMS(signal: Float32Array): number {
   return Math.sqrt(sum / signal.length);
 }
 
-/**
- * Computes the peak absolute value.
- */
 export function computePeak(signal: ArrayLike<number>): number {
   let peak = 0;
   for (let i = 0; i < signal.length; i++) {
@@ -142,9 +133,6 @@ export function computePeak(signal: ArrayLike<number>): number {
   return peak;
 }
 
-/**
- * Computes the average (mean) value.
- */
 export function computeMean(signal: Float32Array): number {
   if (signal.length === 0) return 0;
   let sum = 0;
@@ -164,7 +152,7 @@ export function mixSignals(
 ): Float32Array {
   assertValid(gains.length === signals.length && gains.every(Number.isFinite), 'each signal needs a finite gain');
   if (signals.length === 0) return new Float32Array(0);
-  
+
   const maxLength = Math.max(...signals.map(s => s.length));
   const output = new Float32Array(maxLength);
 
@@ -217,9 +205,6 @@ export function aliasPhase(frequency: number, sampleRate: number, startPhase: nu
   return isFoldedBack ? 0.5 - startPhase : startPhase;
 }
 
-/**
- * Performs linear convolution of two signals.
- */
 export function convolve(x: Float32Array, h: Float32Array): Float32Array {
   const n = x.length;
   const m = h.length;
@@ -241,11 +226,9 @@ export function convolve(x: Float32Array, h: Float32Array): Float32Array {
 }
 
 /**
- * Filters a signal with a Hamming-windowed sinc kernel of order + 1 taps.
- * The output is delayed by order / 2 samples.
+ * Designs a Hamming-windowed sinc kernel of order + 1 taps.
  */
-export function applyFIRFilter(
-  signal: Float32Array,
+export function designFIRKernel(
   cutoff: number,
   order: number,
   type: FilterType,
@@ -274,7 +257,7 @@ export function applyFIRFilter(
     } else {
       const x = n - M / 2;
       const sinc1 = Math.sin(2 * Math.PI * fc * x) / (Math.PI * x);
-      
+
       if (type === 'lowpass') {
         kernel[n] = sinc1;
       } else if (type === 'highpass') {
@@ -284,7 +267,6 @@ export function applyFIRFilter(
         kernel[n] = sinc2 - sinc1;
       }
     }
-    // Hamming window
     kernel[n] *= (0.54 - 0.46 * Math.cos((2 * Math.PI * n) / M));
   }
 
@@ -293,5 +275,35 @@ export function applyFIRFilter(
   const gain = kernel.reduce((sum, h, n) => sum + h * Math.cos(2 * Math.PI * reference * (n - M / 2)), 0);
   for (let i = 0; i < kernel.length; i++) kernel[i] /= gain;
 
-  return applyFIR(signal, kernel);
+  return kernel;
+}
+
+/**
+ * Filters a signal with a kernel from designFIRKernel.
+ * The output is delayed by order / 2 samples.
+ */
+export function applyFIRFilter(
+  signal: Float32Array,
+  cutoff: number,
+  order: number,
+  type: FilterType,
+  sampleRate: number,
+  cutoffHigh = 0
+): Float32Array {
+  return applyFIR(signal, designFIRKernel(cutoff, order, type, sampleRate, cutoffHigh));
+}
+
+/**
+ * Returns the magnitude of a kernel's frequency response at fftSize / 2 + 1 evenly spaced frequencies from 0 to Nyquist.
+ */
+export function frequencyResponse(kernel: Float32Array, fftSize: number): Float32Array {
+  const spectrum = zeroPaddedFFT(kernel, fftSize);
+  return new Float32Array(fftSize / 2 + 1).map((_, i) => Math.hypot(spectrum[2 * i], spectrum[2 * i + 1]));
+}
+
+/**
+ * Converts magnitudes to decibels. Anything below floor, including zero, becomes floor.
+ */
+export function toDecibels(magnitudes: Float32Array, floor: number): Float32Array {
+  return magnitudes.map(magnitude => Math.max(floor, 20 * Math.log10(magnitude)));
 }

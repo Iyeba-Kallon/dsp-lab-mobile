@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { generateSignal, SignalType } from '@/utils/dsp';
 
 export interface SignalConfig {
@@ -10,25 +10,16 @@ export interface SignalConfig {
 }
 
 export function useSignal(initialConfig: SignalConfig) {
-  const [config, setConfig] = useState<SignalConfig>(initialConfig);
+  const [config, setConfig] = useState(initialConfig);
 
-  const signal = useMemo(() => {
-    return generateSignal(
-      config.type,
-      config.frequency,
-      config.amplitude,
-      config.sampleRate,
-      config.numSamples
-    );
-  }, [config]);
+  const signal = useMemo(
+    () => generateSignal(config.type, config.frequency, config.amplitude, config.sampleRate, config.numSamples),
+    [config]
+  );
 
-  const updateConfig = useCallback((newConfig: Partial<SignalConfig>) => {
-    setConfig((prev) => ({ ...prev, ...newConfig }));
+  const updateConfig = useCallback((changes: Partial<SignalConfig>) => {
+    setConfig(previous => ({ ...previous, ...changes }));
   }, []);
 
-  return {
-    signal,
-    config,
-    updateConfig,
-  };
+  return { signal, config, updateConfig };
 }

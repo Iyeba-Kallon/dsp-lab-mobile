@@ -1,19 +1,11 @@
 import { useMemo } from 'react';
-import { computeFFT, computeRMS, computePeak, computeMean } from '@/utils/dsp';
+import { computeFFT, computeMean, computePeak, computeRMS } from '@/utils/dsp';
 
 export function useFFT(signal: Float32Array, sampleRate: number) {
-  return useMemo(() => {
-    const { frequencies, magnitudes } = computeFFT(signal, sampleRate);
-    const rms = computeRMS(signal);
-    const peak = computePeak(signal);
-    const mean = computeMean(signal);
-
-    return {
-      frequencies,
-      magnitudes,
-      rms,
-      peak,
-      mean,
-    };
-  }, [signal, sampleRate]);
+  return useMemo(() => ({
+    ...computeFFT(signal, sampleRate),
+    rms: computeRMS(signal),
+    peak: computePeak(signal),
+    mean: computeMean(signal),
+  }), [signal, sampleRate]);
 }
